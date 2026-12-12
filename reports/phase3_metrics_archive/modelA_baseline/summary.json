@@ -1,0 +1,9 @@
+{
+  "run_dir": "C:\\Users\\aicha\\Documents\\01_Studies\\projects\\agroSynth\\experiments\\modelA_baseline",
+  "stop_reason": "completed",
+  "final_kimg": 1000.0,
+  "best_kimg": 760,
+  "best_val_kid": 0.0319766135217286,
+  "elapsed_sec": 25860.81,
+  "ops_mode": "ref"
+}

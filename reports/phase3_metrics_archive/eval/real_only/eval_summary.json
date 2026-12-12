@@ -1,0 +1,1094 @@
+{
+  "experiment_name": "real_only",
+  "arch": "eval_densenet121_64",
+  "n_train_total": 500,
+  "n_train_real": 500,
+  "n_train_synthetic": 0,
+  "config": {
+    "experiment_name": "real_only",
+    "out_dir": "experiments\\eval\\real_only",
+    "use_classic_aug": false,
+    "synthetic_dir": null,
+    "synthetic_per_class": 0,
+    "seeds": [
+      42,
+      123,
+      456
+    ],
+    "total_steps": 1600,
+    "eval_every_steps": 40,
+    "batch_size": 32,
+    "lr": 0.001,
+    "weight_decay": 0.0001,
+    "dropout": 0.2,
+    "label_smoothing": 0.05,
+    "bootstrap_seed": 42,
+    "bootstrap_resamples": 1000,
+    "evaluate_heldout_tests": true
+  },
+  "aggregate": {
+    "val": {
+      "f1_macro_mean": 0.9735379621986322,
+      "f1_macro_std": 0.005195249075021988,
+      "precision_macro_mean": 0.9747386954781913,
+      "recall_macro_mean": 0.9736111111111111,
+      "accuracy_mean": 0.9736111111111111,
+      "accuracy_std": 0.005196746370519345,
+      "bootstrap_ci95_low_mean": 0.9332747561019349,
+      "bootstrap_ci95_high_mean": 0.9962956643827362
+    },
+    "plantvillage_test": {
+      "f1_macro_mean": 0.9552268135519464,
+      "f1_macro_std": 0.011475410510704985,
+      "precision_macro_mean": 0.9559749357685252,
+      "recall_macro_mean": 0.9553643724696356,
+      "accuracy_mean": 0.9555267702936097,
+      "accuracy_std": 0.011308981738954045,
+      "bootstrap_ci95_low_mean": 0.9360699699866896,
+      "bootstrap_ci95_high_mean": 0.9716833653094376
+    },
+    "plantdoc_external": {
+      "f1_macro_mean": 0.21803358252161634,
+      "f1_macro_std": 0.00905407601548996,
+      "precision_macro_mean": 0.2830474157028138,
+      "recall_macro_mean": 0.2544116380015766,
+      "accuracy_mean": 0.26114991939817306,
+      "accuracy_std": 0.010119610884345716,
+      "bootstrap_ci95_low_mean": 0.1823677489297162,
+      "bootstrap_ci95_high_mean": 0.2528451001540189
+    },
+    "plantdoc_test_only": {
+      "f1_macro_mean": 0.22396658313436957,
+      "f1_macro_std": 0.021495384164836887,
+      "precision_macro_mean": 0.24118756806460126,
+      "recall_macro_mean": 0.2611181588692833,
+      "accuracy_mean": 0.2515151515151515,
+      "accuracy_std": 0.022676711434993578,
+      "bootstrap_ci95_low_mean": 0.11029714370309134,
+      "bootstrap_ci95_high_mean": 0.32467429872765524
+    }
+  },
+  "per_seed": [
+    {
+      "seed": 42,
+      "best_step": 1000,
+      "val": {
+        "n_samples": 240,
+        "f1_macro": 0.9791414820549738,
+        "precision_macro": 0.9802320928371347,
+        "recall_macro": 0.9791666666666666,
+        "accuracy": 0.9791666666666666,
+        "per_class": {
+          "healthy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 48
+          },
+          "early_blight": {
+            "precision": 0.9215686274509803,
+            "recall": 0.9791666666666666,
+            "f1": 0.9494949494949495,
+            "support": 48
+          },
+          "late_blight": {
+            "precision": 1.0,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "support": 48
+          },
+          "septoria_leaf_spot": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 48
+          },
+          "tylcv": {
+            "precision": 0.9795918367346939,
+            "recall": 1.0,
+            "f1": 0.9896907216494846,
+            "support": 48
+          }
+        },
+        "confusion_matrix": [
+          [
+            48,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            47,
+            0,
+            0,
+            1
+          ],
+          [
+            0,
+            4,
+            44,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            48,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            48
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 60,
+          "n_resamples": 1000,
+          "mean": 0.9774395741455585,
+          "std": 0.014340128258523953,
+          "ci95_low": 0.9439752208575738,
+          "ci95_high": 1.0
+        }
+      },
+      "plantvillage_test": {
+        "n_samples": 772,
+        "f1_macro": 0.9582600711709848,
+        "precision_macro": 0.9581225535874012,
+        "recall_macro": 0.9585020242914979,
+        "accuracy": 0.9585492227979274,
+        "per_class": {
+          "healthy": {
+            "precision": 0.9806451612903225,
+            "recall": 1.0,
+            "f1": 0.990228013029316,
+            "support": 152
+          },
+          "early_blight": {
+            "precision": 0.92,
+            "recall": 0.9078947368421053,
+            "f1": 0.9139072847682119,
+            "support": 152
+          },
+          "late_blight": {
+            "precision": 0.9281045751633987,
+            "recall": 0.9102564102564102,
+            "f1": 0.919093851132686,
+            "support": 156
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.9871794871794872,
+            "recall": 0.9871794871794872,
+            "f1": 0.9871794871794872,
+            "support": 156
+          },
+          "tylcv": {
+            "precision": 0.9746835443037974,
+            "recall": 0.9871794871794872,
+            "f1": 0.9808917197452229,
+            "support": 156
+          }
+        },
+        "confusion_matrix": [
+          [
+            152,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            138,
+            11,
+            1,
+            1
+          ],
+          [
+            2,
+            8,
+            142,
+            1,
+            3
+          ],
+          [
+            0,
+            2,
+            0,
+            154,
+            0
+          ],
+          [
+            0,
+            2,
+            0,
+            0,
+            154
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 190,
+          "n_resamples": 1000,
+          "mean": 0.9576720255911787,
+          "std": 0.009132631057072804,
+          "ci95_low": 0.9400559195514313,
+          "ci95_high": 0.9750166762669227
+        }
+      },
+      "plantdoc_external": {
+        "n_samples": 1861,
+        "f1_macro": 0.2305255945234243,
+        "precision_macro": 0.28421445535499346,
+        "recall_macro": 0.27067216054140314,
+        "accuracy": 0.2708221386351424,
+        "per_class": {
+          "healthy": {
+            "precision": 0.17543859649122806,
+            "recall": 0.028735632183908046,
+            "f1": 0.04938271604938271,
+            "support": 348
+          },
+          "early_blight": {
+            "precision": 0.17196261682242991,
+            "recall": 0.4623115577889447,
+            "f1": 0.2506811989100817,
+            "support": 199
+          },
+          "late_blight": {
+            "precision": 0.17553191489361702,
+            "recall": 0.15714285714285714,
+            "f1": 0.1658291457286432,
+            "support": 210
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.22208281053952322,
+            "recall": 0.42650602409638555,
+            "f1": 0.29207920792079206,
+            "support": 415
+          },
+          "tylcv": {
+            "precision": 0.676056338028169,
+            "recall": 0.27866473149492016,
+            "f1": 0.394655704008222,
+            "support": 689
+          }
+        },
+        "confusion_matrix": [
+          [
+            10,
+            133,
+            50,
+            133,
+            22
+          ],
+          [
+            7,
+            92,
+            44,
+            50,
+            6
+          ],
+          [
+            6,
+            83,
+            33,
+            59,
+            29
+          ],
+          [
+            11,
+            147,
+            45,
+            177,
+            35
+          ],
+          [
+            23,
+            80,
+            16,
+            378,
+            192
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 458,
+          "n_resamples": 1000,
+          "mean": 0.22925125204014155,
+          "std": 0.017286109452272054,
+          "ci95_low": 0.19539050562328159,
+          "ci95_high": 0.2633234968825733
+        }
+      },
+      "plantdoc_test_only": {
+        "n_samples": 110,
+        "f1_macro": 0.21974281449150163,
+        "precision_macro": 0.23918470418470417,
+        "recall_macro": 0.25792232089083666,
+        "accuracy": 0.24545454545454545,
+        "per_class": {
+          "healthy": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 27
+          },
+          "early_blight": {
+            "precision": 0.22727272727272727,
+            "recall": 0.5555555555555556,
+            "f1": 0.3225806451612903,
+            "support": 18
+          },
+          "late_blight": {
+            "precision": 0.2222222222222222,
+            "recall": 0.15384615384615385,
+            "f1": 0.18181818181818182,
+            "support": 13
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.175,
+            "recall": 0.30434782608695654,
+            "f1": 0.2222222222222222,
+            "support": 23
+          },
+          "tylcv": {
+            "precision": 0.5714285714285714,
+            "recall": 0.27586206896551724,
+            "f1": 0.37209302325581395,
+            "support": 29
+          }
+        },
+        "confusion_matrix": [
+          [
+            0,
+            13,
+            3,
+            10,
+            1
+          ],
+          [
+            2,
+            10,
+            4,
+            2,
+            0
+          ],
+          [
+            0,
+            7,
+            2,
+            3,
+            1
+          ],
+          [
+            0,
+            12,
+            0,
+            7,
+            4
+          ],
+          [
+            1,
+            2,
+            0,
+            18,
+            8
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 42,
+          "n_resamples": 1000,
+          "mean": 0.2094941420737005,
+          "std": 0.050702725562293285,
+          "ci95_low": 0.11174328599281291,
+          "ci95_high": 0.3153583622626304
+        }
+      }
+    },
+    {
+      "seed": 123,
+      "best_step": 600,
+      "val": {
+        "n_samples": 240,
+        "f1_macro": 0.9748515811524072,
+        "precision_macro": 0.9756734693877551,
+        "recall_macro": 0.975,
+        "accuracy": 0.975,
+        "per_class": {
+          "healthy": {
+            "precision": 1.0,
+            "recall": 1.0,
+            "f1": 1.0,
+            "support": 48
+          },
+          "early_blight": {
+            "precision": 0.9387755102040817,
+            "recall": 0.9583333333333334,
+            "f1": 0.9484536082474226,
+            "support": 48
+          },
+          "late_blight": {
+            "precision": 1.0,
+            "recall": 0.9166666666666666,
+            "f1": 0.9565217391304348,
+            "support": 48
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.96,
+            "recall": 1.0,
+            "f1": 0.9795918367346939,
+            "support": 48
+          },
+          "tylcv": {
+            "precision": 0.9795918367346939,
+            "recall": 1.0,
+            "f1": 0.9896907216494846,
+            "support": 48
+          }
+        },
+        "confusion_matrix": [
+          [
+            48,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            0,
+            46,
+            0,
+            1,
+            1
+          ],
+          [
+            0,
+            3,
+            44,
+            1,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            48,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            48
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 60,
+          "n_resamples": 1000,
+          "mean": 0.9734416658059005,
+          "std": 0.014880920648232923,
+          "ci95_low": 0.9381469909807573,
+          "ci95_high": 0.9960499515661446
+        }
+      },
+      "plantvillage_test": {
+        "n_samples": 772,
+        "f1_macro": 0.9399034081183846,
+        "precision_macro": 0.9420414521319949,
+        "recall_macro": 0.9400472334682861,
+        "accuracy": 0.9404145077720207,
+        "per_class": {
+          "healthy": {
+            "precision": 1.0,
+            "recall": 0.993421052631579,
+            "f1": 0.9966996699669967,
+            "support": 152
+          },
+          "early_blight": {
+            "precision": 0.9323308270676691,
+            "recall": 0.8157894736842105,
+            "f1": 0.8701754385964913,
+            "support": 152
+          },
+          "late_blight": {
+            "precision": 0.8470588235294118,
+            "recall": 0.9230769230769231,
+            "f1": 0.8834355828220859,
+            "support": 156
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.9685534591194969,
+            "recall": 0.9871794871794872,
+            "f1": 0.9777777777777777,
+            "support": 156
+          },
+          "tylcv": {
+            "precision": 0.9622641509433962,
+            "recall": 0.9807692307692307,
+            "f1": 0.9714285714285714,
+            "support": 156
+          }
+        },
+        "confusion_matrix": [
+          [
+            151,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            124,
+            24,
+            2,
+            2
+          ],
+          [
+            0,
+            5,
+            144,
+            3,
+            4
+          ],
+          [
+            0,
+            1,
+            1,
+            154,
+            0
+          ],
+          [
+            0,
+            3,
+            0,
+            0,
+            153
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 190,
+          "n_resamples": 1000,
+          "mean": 0.9388015593989114,
+          "std": 0.011131631032537627,
+          "ci95_low": 0.9168903370810025,
+          "ci95_high": 0.9588562292291023
+        }
+      },
+      "plantdoc_external": {
+        "n_samples": 1861,
+        "f1_macro": 0.21422205097147592,
+        "precision_macro": 0.2904416914763201,
+        "recall_macro": 0.2453196050581048,
+        "accuracy": 0.26544868350349277,
+        "per_class": {
+          "healthy": {
+            "precision": 0.2777777777777778,
+            "recall": 0.014367816091954023,
+            "f1": 0.0273224043715847,
+            "support": 348
+          },
+          "early_blight": {
+            "precision": 0.15041782729805014,
+            "recall": 0.271356783919598,
+            "f1": 0.1935483870967742,
+            "support": 199
+          },
+          "late_blight": {
+            "precision": 0.16417910447761194,
+            "recall": 0.15714285714285714,
+            "f1": 0.16058394160583941,
+            "support": 210
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.21218274111675126,
+            "recall": 0.5036144578313253,
+            "f1": 0.2985714285714286,
+            "support": 415
+          },
+          "tylcv": {
+            "precision": 0.6476510067114094,
+            "recall": 0.28011611030478956,
+            "f1": 0.3910840932117528,
+            "support": 689
+          }
+        },
+        "confusion_matrix": [
+          [
+            5,
+            95,
+            43,
+            177,
+            28
+          ],
+          [
+            2,
+            54,
+            52,
+            80,
+            11
+          ],
+          [
+            2,
+            64,
+            33,
+            79,
+            32
+          ],
+          [
+            5,
+            112,
+            55,
+            209,
+            34
+          ],
+          [
+            4,
+            34,
+            18,
+            440,
+            193
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 458,
+          "n_resamples": 1000,
+          "mean": 0.21246483806897812,
+          "std": 0.018895573145067547,
+          "ci95_low": 0.17654922479287596,
+          "ci95_high": 0.2519550415088149
+        }
+      },
+      "plantdoc_test_only": {
+        "n_samples": 110,
+        "f1_macro": 0.20000746547219111,
+        "precision_macro": 0.21418569231679188,
+        "recall_macro": 0.224239162470047,
+        "accuracy": 0.22727272727272727,
+        "per_class": {
+          "healthy": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 27
+          },
+          "early_blight": {
+            "precision": 0.13793103448275862,
+            "recall": 0.2222222222222222,
+            "f1": 0.1702127659574468,
+            "support": 18
+          },
+          "late_blight": {
+            "precision": 0.18181818181818182,
+            "recall": 0.15384615384615385,
+            "f1": 0.16666666666666666,
+            "support": 13
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.18867924528301888,
+            "recall": 0.43478260869565216,
+            "f1": 0.2631578947368421,
+            "support": 23
+          },
+          "tylcv": {
+            "precision": 0.5625,
+            "recall": 0.3103448275862069,
+            "f1": 0.4,
+            "support": 29
+          }
+        },
+        "confusion_matrix": [
+          [
+            0,
+            11,
+            1,
+            14,
+            1
+          ],
+          [
+            1,
+            4,
+            7,
+            6,
+            0
+          ],
+          [
+            0,
+            7,
+            2,
+            3,
+            1
+          ],
+          [
+            0,
+            7,
+            1,
+            10,
+            5
+          ],
+          [
+            0,
+            0,
+            0,
+            20,
+            9
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 42,
+          "n_resamples": 1000,
+          "mean": 0.18995655316423105,
+          "std": 0.05278174768438248,
+          "ci95_low": 0.08564598061429654,
+          "ci95_high": 0.29529982053747306
+        }
+      }
+    },
+    {
+      "seed": 456,
+      "best_step": 1000,
+      "val": {
+        "n_samples": 240,
+        "f1_macro": 0.9666208233885157,
+        "precision_macro": 0.9683105242096838,
+        "recall_macro": 0.9666666666666668,
+        "accuracy": 0.9666666666666667,
+        "per_class": {
+          "healthy": {
+            "precision": 0.96,
+            "recall": 1.0,
+            "f1": 0.9795918367346939,
+            "support": 48
+          },
+          "early_blight": {
+            "precision": 0.9019607843137255,
+            "recall": 0.9583333333333334,
+            "f1": 0.9292929292929293,
+            "support": 48
+          },
+          "late_blight": {
+            "precision": 1.0,
+            "recall": 0.8958333333333334,
+            "f1": 0.945054945054945,
+            "support": 48
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.9795918367346939,
+            "recall": 1.0,
+            "f1": 0.9896907216494846,
+            "support": 48
+          },
+          "tylcv": {
+            "precision": 1.0,
+            "recall": 0.9791666666666666,
+            "f1": 0.9894736842105263,
+            "support": 48
+          }
+        },
+        "confusion_matrix": [
+          [
+            48,
+            0,
+            0,
+            0,
+            0
+          ],
+          [
+            1,
+            46,
+            0,
+            1,
+            0
+          ],
+          [
+            1,
+            4,
+            43,
+            0,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            48,
+            0
+          ],
+          [
+            0,
+            1,
+            0,
+            0,
+            47
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 60,
+          "n_resamples": 1000,
+          "mean": 0.9641721529457645,
+          "std": 0.0194075716696145,
+          "ci95_low": 0.9177020564674736,
+          "ci95_high": 0.9928370415820637
+        }
+      },
+      "plantvillage_test": {
+        "n_samples": 772,
+        "f1_macro": 0.9675169613664696,
+        "precision_macro": 0.9677608015861798,
+        "recall_macro": 0.9675438596491228,
+        "accuracy": 0.9676165803108808,
+        "per_class": {
+          "healthy": {
+            "precision": 0.9869281045751634,
+            "recall": 0.993421052631579,
+            "f1": 0.9901639344262295,
+            "support": 152
+          },
+          "early_blight": {
+            "precision": 0.9724137931034482,
+            "recall": 0.9276315789473685,
+            "f1": 0.9494949494949495,
+            "support": 152
+          },
+          "late_blight": {
+            "precision": 0.9235668789808917,
+            "recall": 0.9294871794871795,
+            "f1": 0.9265175718849841,
+            "support": 156
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.9685534591194969,
+            "recall": 0.9871794871794872,
+            "f1": 0.9777777777777777,
+            "support": 156
+          },
+          "tylcv": {
+            "precision": 0.9873417721518988,
+            "recall": 1.0,
+            "f1": 0.9936305732484076,
+            "support": 156
+          }
+        },
+        "confusion_matrix": [
+          [
+            151,
+            0,
+            1,
+            0,
+            0
+          ],
+          [
+            0,
+            141,
+            10,
+            1,
+            0
+          ],
+          [
+            2,
+            3,
+            145,
+            4,
+            2
+          ],
+          [
+            0,
+            1,
+            1,
+            154,
+            0
+          ],
+          [
+            0,
+            0,
+            0,
+            0,
+            156
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 190,
+          "n_resamples": 1000,
+          "mean": 0.9671079448763414,
+          "std": 0.007820878054528874,
+          "ci95_low": 0.9512636533276353,
+          "ci95_high": 0.981177190432288
+        }
+      },
+      "plantdoc_external": {
+        "n_samples": 1861,
+        "f1_macro": 0.20935310206994884,
+        "precision_macro": 0.2744861002771278,
+        "recall_macro": 0.24724314840522194,
+        "accuracy": 0.24717893605588392,
+        "per_class": {
+          "healthy": {
+            "precision": 0.2,
+            "recall": 0.02586206896551724,
+            "f1": 0.04580152671755725,
+            "support": 348
+          },
+          "early_blight": {
+            "precision": 0.15028901734104047,
+            "recall": 0.39195979899497485,
+            "f1": 0.21727019498607242,
+            "support": 199
+          },
+          "late_blight": {
+            "precision": 0.17222222222222222,
+            "recall": 0.14761904761904762,
+            "f1": 0.15897435897435896,
+            "support": 210
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.209919261822376,
+            "recall": 0.43855421686746987,
+            "f1": 0.2839313572542902,
+            "support": 415
+          },
+          "tylcv": {
+            "precision": 0.64,
+            "recall": 0.23222060957910015,
+            "f1": 0.3407880724174654,
+            "support": 689
+          }
+        },
+        "confusion_matrix": [
+          [
+            9,
+            145,
+            38,
+            132,
+            24
+          ],
+          [
+            7,
+            78,
+            43,
+            61,
+            10
+          ],
+          [
+            4,
+            86,
+            31,
+            65,
+            24
+          ],
+          [
+            12,
+            142,
+            47,
+            182,
+            32
+          ],
+          [
+            13,
+            68,
+            21,
+            427,
+            160
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 458,
+          "n_resamples": 1000,
+          "mean": 0.20761580443893587,
+          "std": 0.017827994542879807,
+          "ci95_low": 0.17516351637299094,
+          "ci95_high": 0.2432567620706684
+        }
+      },
+      "plantdoc_test_only": {
+        "n_samples": 110,
+        "f1_macro": 0.252149469439416,
+        "precision_macro": 0.2701923076923077,
+        "recall_macro": 0.3011929932469663,
+        "accuracy": 0.2818181818181818,
+        "per_class": {
+          "healthy": {
+            "precision": 0.0,
+            "recall": 0.0,
+            "f1": 0.0,
+            "support": 27
+          },
+          "early_blight": {
+            "precision": 0.25,
+            "recall": 0.5555555555555556,
+            "f1": 0.3448275862068966,
+            "support": 18
+          },
+          "late_blight": {
+            "precision": 0.3333333333333333,
+            "recall": 0.23076923076923078,
+            "f1": 0.2727272727272727,
+            "support": 13
+          },
+          "septoria_leaf_spot": {
+            "precision": 0.22916666666666666,
+            "recall": 0.4782608695652174,
+            "f1": 0.30985915492957744,
+            "support": 23
+          },
+          "tylcv": {
+            "precision": 0.5384615384615384,
+            "recall": 0.2413793103448276,
+            "f1": 0.3333333333333333,
+            "support": 29
+          }
+        },
+        "confusion_matrix": [
+          [
+            0,
+            16,
+            0,
+            10,
+            1
+          ],
+          [
+            0,
+            10,
+            5,
+            2,
+            1
+          ],
+          [
+            0,
+            6,
+            3,
+            3,
+            1
+          ],
+          [
+            0,
+            8,
+            1,
+            11,
+            3
+          ],
+          [
+            0,
+            0,
+            0,
+            22,
+            7
+          ]
+        ],
+        "bootstrap_f1_macro_95ci": {
+          "n_groups": 42,
+          "n_resamples": 1000,
+          "mean": 0.2404758010331224,
+          "std": 0.0579710360930986,
+          "ci95_low": 0.1335021645021645,
+          "ci95_high": 0.36336471338286225
+        }
+      }
+    }
+  ],
+  "elapsed_sec": 1565.32
+}

@@ -193,3 +193,38 @@ Ce document consigne toute décision technique, méthodologique ou architectural
   - Aucun fichier YAML existant de `configs/` (`seeds.yaml`, `native_ops.yaml`, `groupings_overrides.yaml`) ne code en dur le nombre de classes ; le code de préparation (`src/data/prepare_data.py`) et les tests (`tests/test_splits.py`) sont passés à `5` classes.
   - **Point à appliquer obligatoirement en phase 3** : configurer la dimension de conditionnement du générateur StyleGAN2-ADA à **`c_dim = 5`** (non modifié en phase 2, sous-module `src/models/stylegan2ada/` strictement intact). Le jeu d'entraînement réel réduit passe de `400` à **`500` images** (`5 × 100`), soit `3 000` à `4 000` passages pour le plafond `1 500–2 000 kimg` (budget D07 conservé).
 
+---
+
+## [2026-12-10] D10 — Paramètres opérationnels Phase 3 : budget `1 000 kimg`, format dataset StyleGAN2-ADA et architectures distinctes ($C_{\text{aux}}$ vs classifieur d'évaluation)
+
+- **Contexte** : reprise complète de la Phase 3 sur le poste local équipé de la RTX 3060 (12 Go VRAM) sous Windows Smart App Control (`On`, mode repli homogène `ref` à `~85,23 kimg/h`, décision D07).
+- **Plafond d'entraînement générateurs (Modèle A et Modèle B)** :
+  - **Calibration initiale (Modèle A)** : **`200 à 400 kimg`** (~2,3 à 4,7 h en mode `ref`), afin de vérifier la stabilité des pertes `G`/`D`, la dynamique ADA `p`, l'absence de *mode collapse* et la séparation visuelle des 5 classes.
+  - **Plafond final retenu** : **`1 000 kimg`** (~11,7 h par générateur en mode `ref`, soit `2 000` passages sur les `500` images réelles de `train_reduced.csv`), remplaçant le plafond `1 500–2 000 kimg` de D07/D09 pour permettre d'entraîner et comparer **Modèle A** et **Modèle B** à budget strictement identique dans un calendrier réaliste.
+  - **Fréquence des checkpoints (≥ 1/heure)** : tous les **`40 kimg`** (`kimg_per_tick = 4`, `snap = 10` ticks → toutes les ~28 min en mode `ref`), avec sauvegarde complète (`G`, `D`, `G_ema`, optimiseurs, état ADA, `cur_nimg`, grilles conditionnelles 5 classes × 8 colonnes) pour reprise transparente sans perte d'état.
+- **Format du dataset StyleGAN2-ADA (`c_dim = 5`, `64 × 64 px`)** :
+  - Encodage canonique figé des 5 classes : `0 = healthy`, `1 = early_blight`, `2 = late_blight`, `3 = septoria_leaf_spot`, `4 = tylcv`.
+  - Redimensionnement Lanczos `256 × 256 → 64 × 64` RGB PNG (cohérent avec le recadrage C1 PlantDoc) généré de manière déterministe depuis `data/splits/v2/train_reduced.csv` dans `data/processed/stylegan2ada_train_reduced_64_v2/` avec `dataset.json` officiel (`{"labels": [["<fname>", <class_id>], ...]}`).
+  - Miroir de validation généré depuis `data/splits/v2/val.csv` (`240` images) dans `data/processed/stylegan2ada_val_64_v2/`, utilisé **uniquement** pour le suivi KID/FID, la sélection des checkpoints et le réglage des seuils (jamais vu pendant l'entraînement ; `test.csv` et `plantdoc_external.csv` restent strictement sanctuarisés).
+- **Architectures distinctes des deux classifieurs (étanchéité perte/filtrage vs évaluation)** :
+  - **Classifieur auxiliaire ($C_{\text{aux}}$ — Modèles B et C)** : **`ResNet-18` adapté `64 × 64`** (stem `Conv2d(3, 64, 3×3, stride=1, padding=1)` sans `MaxPool2d`), entraîné **depuis zéro** uniquement sur `train_reduced.csv` (sélection sur `val.csv`), puis **gelé**.
+  - **Classifieur d'évaluation applicative (utilité finale, 3 graines `[42, 123, 456]`)** : **`DenseNet-121` adapté `64 × 64`** (stem `Conv2d(3, 64, 3×3, stride=1, padding=1)` sans `MaxPool2d`), entraîné **depuis zéro** — famille d'architecture strictement distincte de `ResNet-18` (connexions denses vs résiduelles).
+- **Ablations et ratios synthétique/réel** :
+  - Comparaison à budget classifieur identique : `Réel seul`, `Réel + augmentation classique`, `Réel + synthétique` sur **(A)** référence, **(B)** cohérence de classe $C_{\text{aux}}$, **(A+C)** et **(B+C)** (filtrage par confiance $C_{\text{aux}}$ + distance minimale au plus proche voisin réel dans `train_reduced.csv`, seuils fixés sur `val.csv`).
+  - Ratios synthétique/réel testés (minimum 2 requis) : **`1:1`** (`100` synthétiques/classe = `500`) et **`2:1`** (`200` synthétiques/classe = `1 000`) (plus `3:1` si pertinent).
+- **Note environnementale (Smart App Control)** : constaté le `2026-12-10` que `pandas._libs.reshape.cp311-win_amd64.pyd` est bloqué par Windows Smart App Control (`WinError 4551`), tandis que `torch`, `torchvision`, `numpy`, `PIL`, `scipy`, `sklearn`, `matplotlib`, `tensorboard`, `psutil`, `yaml` et `pytest` (hors import `pandas`) fonctionnent normalement. Les modules Phase 3 utilisent la bibliothèque standard (`csv`, `json`) + `numpy` afin de rester totalement indépendants des extensions C de `pandas`.
+
+---
+
+## [2026-12-12] D11 — Clôture Phase 3 : résultats complets (10 conditions), étude d'ablation A / B / C et choix du meilleur protocole
+
+- **Exécution complète** : les 2 générateurs (`Modèle A` baseline et `Modèle B` guidé par `AuxResNet18` gelé, $\lambda_{\text{aux}} = 0,1$, *warmup* `100 kimg`) ont été entraînés *from scratch* jusqu'au plafond identique de **`1 000 kimg`** sur `train_reduced.csv` (`500` images, `64 × 64 px`, `c_dim = 5`, mode `ref` homogène sur RTX 3060), avec filtrage post-génération calibré exclusivement sur `val.csv` (**composante C** : $\tau_{\text{conf}} = 0,90$, $\tau_{\text{nn}} = 0,00296$, $\tau_{\text{dup}} = 0,00217$), suivis des **10 conditions d'évaluation applicative `EvalDenseNet121`** (`3` graines `[42, 123, 456]`, budget fixe `1 600` pas = `30` entraînements).
+- **Amélioration générative A → B** : à budget identique (`1 000 kimg`), le **Modèle B** (`best = 840 kimg`) surpasse nettement le **Modèle A** (`best = 760 kimg`) sur `val.csv` : `val_KID` **`0,0263`** vs `0,0319` (`-17,7 %`), `val_FID` **`85,82`** vs `98,52` (`-12,9 %`), diversité intra-classe **`0,1401`** vs `0,1302`, proximité intra-synthétique `21,6 %` vs `29,8 %` (`18,4 %` après filtrage `B+C`), avec **`0,0 %` de quasi-doublons `syn → train_reduced` (`pHash ≤ 6`)** sur toutes les variantes.
+- **Décision sur le meilleur protocole applicatif** :
+  - **Meilleur compromis global & record interne / `PlantDoc TEST`** : **`Modèle B+C` au ratio `1:1`** (`100` synthétiques filtrées/classe) : `PlantVillage Test F1 = 0,9630 ± 0,0069` (devant `real_only = 0,9552` et `real_classic_aug = 0,9605`), `PlantDoc Externe F1 = 0,2496 ± 0,0088`, `PlantDoc TEST F1 = 0,2907 ± 0,0103`.
+  - **Record `PlantDoc Externe` complet (`458` groupes)** : **`Modèle A+C` au ratio `1:1`** (`F1 = 0,2636 ± 0,0069`, `+4,56 pts` vs `real_only = 0,2180`, grâce notamment au saut sur `tylcv` : `0,3755 → 0,5725`).
+  - **Ratio synthétique/réel** : le ratio **`1:1`** domine systématiquement **`2:1`** sur les 4 variantes (`A`, `A+C`, `B`, `B+C`) ; le ratio `3:1` n'est donc pas lancé (rendement décroissant démontré dès `2:1`).
+- **Livrables & traçabilité** : rapport complet et figures publiés dans `reports/phase3_results_and_ablation.md`, `reports/phase3_summary.json` et `reports/phase3_figures/` ; générateurs `G_ema` (`< 91 Mo`), lots synthétiques ZIP et audits archivés dans `deliverables/modelA/` et `deliverables/modelB/`.
+
+
+

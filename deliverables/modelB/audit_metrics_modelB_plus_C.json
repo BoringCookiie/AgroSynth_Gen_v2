@@ -1,0 +1,33 @@
+{
+  "syn_dir": "experiments\\modelB_plus_C\\samples_best840_100perclass",
+  "n_synthetic": 500,
+  "val_kid_mean": 0.029735015373615673,
+  "val_kid_std": 0.004356857736943718,
+  "val_fid": 88.33196948618553,
+  "nn_train_cos_dist": {
+    "mean": 0.1375927478055633,
+    "p05": 0.0817168240374147,
+    "min": 0.06856951672167677
+  },
+  "intra_syn_nn_cos_dist": {
+    "mean": 0.048807435691757176,
+    "p05": 0.018188524371062498,
+    "dup_rate_cos_lt_0_03": 0.184
+  },
+  "phash_duplication": {
+    "syn_to_train_le4_rate": 0.0,
+    "syn_to_train_le6_rate": 0.0,
+    "syn_to_train_min_hamming": 8,
+    "intra_syn_le4_rate": 0.816,
+    "intra_syn_le6_rate": 0.94,
+    "intra_syn_min_hamming": 0
+  },
+  "diversity": {
+    "intra_class_cos_dist_mean": 0.13538205336194767,
+    "diversity_healthy": 0.05419789812201792,
+    "diversity_early_blight": 0.1914752879199353,
+    "diversity_late_blight": 0.14109883511343868,
+    "diversity_septoria_leaf_spot": 0.16300182496446392,
+    "diversity_tylcv": 0.1271364206898825
+  }
+}

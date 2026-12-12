@@ -1,0 +1,426 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{microtype}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\emergencystretch=1.5em
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{AgroSynth Gen: From-Scratch Conditional StyleGAN2-ADA with Frozen Auxiliary Guidance and Validation-Calibrated Filtering for Few-Shot Tomato Leaf Disease Classification}
+
+\author{
+\IEEEauthorblockN{Author One\IEEEauthorrefmark{1}, Author Two\IEEEauthorrefmark{1}, Author Three\IEEEauthorrefmark{1}}
+\IEEEauthorblockA{\IEEEauthorrefmark{1}Department / Laboratory Name, University / Institution Name, City, Country\\
+Email: \{author1, author2, author3\}@institution.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Deep convolutional classifiers achieve near-ceiling accuracy on laboratory plant pathology benchmarks, yet their generalization degrades sharply under data scarcity and studio-to-field domain shift. Although generative augmentation using GANs or diffusion models has attracted growing interest, prior plant disease studies frequently rely on ImageNet-pretrained transfer learning, image-level random splits prone to multi-view leaf leakage, or in-domain validation alone. We present \textbf{AgroSynth Gen}, a leak-free, \textbf{100\% from-scratch} conditional generative augmentation and evaluation framework for five-class tomato leaf disease classification (\textit{healthy}, \textit{early blight}, \textit{late blight}, \textit{septoria leaf spot}, and \textit{TYLCV}) trained on only 500 real $64\times 64$ leaves (100/class) from PlantVillage. At a fixed generative budget (1,000~kimg) and fixed downstream budget (1,600 gradient steps across 3 seeds), we systematically ablate: (A)~baseline conditional StyleGAN2-ADA, (B)~class-consistency guidance from a frozen, architecturally decoupled \texttt{AuxResNet18}, and (C)~validation-calibrated three-gate post-generation filtering (confidence, anti-memorization, and anti-duplication). Downstream utility is evaluated with a distinct \texttt{EvalDenseNet121} on held-out PlantVillage Test (772 images / 190 leaf groups) and external field imagery from PlantDoc (1,861 crops / 458 image groups) using both marginal and \textbf{paired group-level bootstrap tests} ($B=2{,}000$). Model~B cuts validation KID by 17.7\% (0.0319 to 0.0263) and FID by 12.9\% (98.52 to 85.82) with 0.0\% perceptual near-duplicates ($\text{pHash}\le 6$) against training leaves. While classical augmentation yields zero external field gain ($\Delta=+0.01$~pts, $p=0.997$), our 1:1 synthetic pipelines deliver \textbf{statistically significant external gains}: \textbf{Model~A+C (1:1)} reaches 0.2636 Macro-F1 on full PlantDoc ($\Delta=+4.55$~pts vs.\ classical augmentation, $p<0.001$), driven by a +21.55~pt jump on viral \textit{TYLCV} ($p<0.001$), whereas \textbf{Model~B+C (1:1)} achieves the highest internal PlantVillage Macro-F1 (0.9630), significant full-PlantDoc gain ($\Delta=+3.15$~pts, $p=0.002$), and the highest PlantDoc official TEST Macro-F1 (0.2907, $\Delta=+6.93$~pts, $p=0.005$). Finally, 1:1 consistently outperforms 2:1 ($p=0.001$ on B+C), and confusion analysis diagnoses the persistent studio-to-field collapse of healthy field leaves.
+\end{abstract}
+
+\begin{IEEEkeywords}
+StyleGAN2-ADA, few-shot data augmentation, plant disease classification, tomato leaf pathology, auxiliary classifier guidance, domain shift, paired bootstrap, PlantVillage, PlantDoc.
+\end{IEEEkeywords}
+
+% ============================================================================
+\section{Introduction}
+% ============================================================================
+
+Accurate visual diagnosis of foliar diseases in tomato (\textit{Solanum lycopersicum}) is vital for precision agriculture, targeted crop protection, and yield preservation. Convolutional neural networks (CNNs) routinely exceed 98\% accuracy on curated laboratory benchmarks such as PlantVillage~\cite{hughes2015plantvillage,mohanty2016plantvillage}. However, real agricultural deployment faces two compounding barriers: (i)~collecting expert-annotated pathology imagery is expensive---especially for emerging or rare diseases---confining many practical scenarios to a \emph{few-shot} regime; and (ii)~models trained on uniform studio backgrounds suffer severe performance collapse on uncontrolled field imagery~\cite{mohanty2016plantvillage,singh2020plantdoc,noyan2022bias,ahmad2023generalization}.
+
+Synthetic data augmentation via conditional GANs~\cite{nazki2020argan,abbas2021cgan,cap2022leafgan,zhao2022doublegan} and diffusion models~\cite{muhammad2023diffusion,trabucco2024dafusion,egusquiza2025diffusion} offers a promising way to synthesize novel lesion patterns beyond geometric and photometric warps. Yet assessing whether synthetic images genuinely improve downstream plant pathology classifiers demands strict experimental hygiene that is rarely enforced jointly:
+\begin{enumerate}
+    \item \textbf{Multi-view leaf leakage:} PlantVillage contains multiple views of the same physical leaf (\texttt{leaf-map.json}); random image-level splits leak near-identical views across train and test sets, inflating internal scores.
+    \item \textbf{Pretrained transfer confounding:} Fine-tuning ImageNet-pretrained backbones or large pretrained text-to-image diffusion models obscures how much gain comes from the few-shot generator versus external prior knowledge~\cite{he2023synthetic}.
+    \item \textbf{Generator--evaluator coupling:} Reusing the same backbone for both guidance/filtering and final evaluation introduces circular bias.
+    \item \textbf{Memorization risks:} Generative models trained on small or duplicated sets can memorize training samples rather than generalize~\cite{carlini2023extracting}, necessitating explicit perceptual hash and nearest-neighbor audits.
+    \item \textbf{Correlated field evaluation:} External field crops from the same photograph are statistically correlated and heavily class-imbalanced, requiring Macro-F1 and \emph{group-level} statistical testing rather than naive box-level accuracy.
+\end{enumerate}
+
+To address these methodological gaps, we present \textbf{AgroSynth Gen}, a reproducible, \textbf{100\% from-scratch} conditional generative augmentation and evaluation framework operating on only \textbf{500 real training images} (100/class at $64\times 64$ resolution) across five tomato classes: \textit{healthy}, three fungal diseases (\textit{early blight}, \textit{late blight}, \textit{septoria leaf spot}), and one viral disease (\textit{Tomato Yellow Leaf Curl Virus}, TYLCV). Our contributions are fourfold:
+\begin{itemize}
+    \item \textbf{Leak-free, group-verified benchmark protocol:} We build SHA-256-verified partitions combining PlantVillage leaf-identity metadata with intra-class Union-Find perceptual hash deduplication ($\text{pHash } d\le 6$), paired with a cross-dataset scrubbed PlantDoc external benchmark (1,861 crops / 458 image groups) evaluated via marginal and \textbf{paired group-level bootstrap tests}.
+    \item \textbf{Decoupled auxiliary guidance and validation-calibrated filtering:} We ablate baseline conditional StyleGAN2-ADA (\textbf{Model~A}) against frozen \texttt{Aux\-ResNet18} class-consistency guidance (\textbf{Model~B}) and a three-gate rejection filter (\textbf{Component~C}) whose confidence, anti-memorization, and anti-duplication thresholds are calibrated solely on the validation set $\mathcal{D}_{\text{val}}$.
+    \item \textbf{Fixed-budget 10-condition benchmark:} Using an architecturally distinct \texttt{Eval\-DenseNet121} trained from scratch for a fixed 1,600-step budget across 3 seeds (30 runs total), we compare real-only, classical augmentation, and all four generative variants (A, A+C, B, B+C) at 1:1 and 2:1 ratios with classical augmentation explicitly disabled in GAN runs to isolate the pure synthetic effect.
+    \item \textbf{Statistically grounded external gains and error diagnosis:} Paired group-level bootstrapping confirms highly significant external field gains ($p\le 0.005$) and a +14.1 to +21.6~pt breakthrough on viral \textit{TYLCV} ($p<0.001$) where classical augmentation has zero effect ($p=0.997$), proves 1:1 superiority over 2:1 ($p=0.001$ on B+C), verifies 0.0\% training memorization, and diagnoses the studio-to-field collapse on healthy field leaves.
+\end{itemize}
+
+% ============================================================================
+\section{State of the Art}
+% ============================================================================
+
+We organize prior work along four lines directly governing our design and positioning (summarized in Table~\ref{tab:sota}).
+
+\subsection{Dataset Bias and Studio-to-Field Domain Shift}
+Hughes and Salath{\'e}~\cite{hughes2015plantvillage} released PlantVillage (54,306 laboratory leaf images across 14 crops), on which Mohanty \textit{et al.}~\cite{mohanty2016plantvillage} reached 99.35\% in-domain accuracy while observing a collapse to $\sim$31\% on real-world web images. Subsequent auditing by Noyan~\cite{noyan2022bias} revealed severe shortcut bias in PlantVillage: a classifier given \emph{only 8 background pixels} (zero leaf pixels) achieved 49.0\% accuracy across 38 classes (versus 2.6\% chance), proving that capture artifacts and backgrounds strongly correlate with class labels. To benchmark outdoor robustness, Singh \textit{et al.}~\cite{singh2020plantdoc} introduced \textbf{PlantDoc} (2,598 field images, $>9{,}000$ leaf bounding boxes), showing that lab-trained models lose $>30\%$ accuracy under field shift. More recently, Ahmad \textit{et al.}~\cite{ahmad2023generalization} systematically evaluated cross-condition generalization between PlantVillage and PlantDoc across modern CNNs, confirming that cluttered field backgrounds and natural illumination remain the dominant failure mode. Unlike prior studies that report box-level accuracy on PlantDoc, we account for intra-image box correlation and class imbalance via Macro-F1 and paired group-level bootstrapping over 458 image groups.
+
+\subsection{Limited-Data GANs and Auxiliary Class Conditioning}
+Training GANs from scratch on small datasets historically failed due to discriminator overfitting. Karras \textit{et al.}~\cite{karras2020ada} overcame this with \textbf{StyleGAN2-ADA}, applying stochastic invertible augmentations (\texttt{bgc}) to both real and fake inputs under an adaptive probability $p$ regulated toward $r_t=0.6$. For class conditioning, Odena \textit{et al.}~\cite{odena2017acgan} proposed \textbf{AC-GAN}, adding a classification head directly to the discriminator; however, joint $D$/classifier optimization often induces gradient interference and intra-class mode collapse. In \textbf{Model~B}, we retain auxiliary class supervision while eliminating discriminator coupling by freezing an independently trained \texttt{Aux\-ResNet18} and strictly decoupling it from the downstream evaluator.
+
+\subsection{GAN-Based Augmentation in Plant Pathology (2020--2022)}
+Several influential studies apply GANs to leaf disease recognition. Nazki \textit{et al.}~\cite{nazki2020argan} proposed \textbf{AR-GAN} with an Activation Reconstruction Loss on 2,789 imbalanced tomato images, achieving +5.2\% accuracy over +0.8\% for classical augmentation. Abbas \textit{et al.}~\cite{abbas2021cgan} combined C-GAN synthetic tomato leaves with ImageNet-pretrained DenseNet121 transfer learning, reaching 99.51\% internal accuracy on PlantVillage. Zhao \textit{et al.}~\cite{zhao2022doublegan} proposed \textbf{DoubleGAN} (a $64\times 64$ WGAN paired with SRGAN super-resolution) to balance unhealthy leaf classes, reporting 99.53\% internal disease accuracy. Targeting background preservation under field shift, Cap \textit{et al.}~\cite{cap2022leafgan} introduced \textbf{LeafGAN}, an attention-guided image-to-image translation model that synthesizes lesions exclusively on leaf regions while leaving natural backgrounds intact, improving five-class cucumber diagnosis by +7.4\% compared to +0.7\% for CycleGAN. However, none of these works evaluates a 100\% from-scratch pipeline under leaf-grouped PlantVillage splits, explicit memorization audits, and external PlantDoc field transfer.
+
+\subsection{Diffusion Augmentation, Synthetic Filtering, and Memorization (2022--2025)}
+Following Latent Diffusion Models~\cite{rombach2022ldm}, diffusion-based augmentation has rapidly expanded in both general vision and plant pathology. In general recognition, He \textit{et al.}~\cite{he2023synthetic} showed that while pretrained text-to-image diffusion aids few-shot classification when combined with confidence filtering, training classifiers purely from scratch on synthetic data still lags real data due to distribution gaps. Azizi \textit{et al.}~\cite{azizi2023synthetic} demonstrated consistent ImageNet gains by tuning synthetic-to-real ratios with fine-tuned diffusion models, and Trabucco \textit{et al.}~\cite{trabucco2024dafusion} introduced \textbf{DA-Fusion}, editing real images via pretrained Stable Diffusion to boost few-shot benchmarks including agricultural weed recognition. In plant pathology specifically, Muhammad \textit{et al.}~\cite{muhammad2023diffusion} showed that mask-guided diffusion inpainting (RePaint) outperforms InstaGAN in FID/KID on PlantVillage tomato and grape leaves, and Egusquiza \textit{et al.}~\cite{egusquiza2025diffusion} introduced regression-conditional diffusion models to synthesize continuously graded plant disease severity datasets.
+
+Crucially, however, Carlini \textit{et al.}~\cite{carlini2023extracting} demonstrated that diffusion models memorize and regurgitate training images verbatim---especially under dataset duplication---at substantially higher rates than GANs. Together with He \textit{et al.}~\cite{he2023synthetic}, these findings motivate two pillars of AgroSynth Gen: (i)~strict pre-split deduplication and explicit anti-memorization auditing ($\text{pHash}$ + Inception cosine NN distance), and (ii)~validation-calibrated filtering (\textbf{Component~C}) enforcing class confidence, novelty relative to $\mathcal{D}_{\text{train}}$, and intra-synthetic diversity simultaneously.
+
+\begin{table*}[!t]
+\centering
+\caption{Positioning of AgroSynth Gen Against Representative Literature (2016--2025)}
+\label{tab:sota}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lllccccc@{}}
+\toprule
+\textbf{Study (Year)} & \textbf{Generative / Core Method} & \textbf{Crop / Benchmark} & \textbf{100\% Scratch} & \textbf{Leaf-Group Split} & \textbf{Anti-Mem. Audit} & \textbf{External Field Test} & \textbf{Decoupled Eval.} \\
+\midrule
+Mohanty \textit{et al.} (2016)~\cite{mohanty2016plantvillage} & AlexNet / GoogLeNet & PlantVillage (14 crops) & Partial & No & N/A & Small web set & N/A \\
+Singh \textit{et al.} (2020)~\cite{singh2020plantdoc} & PlantDoc benchmark & 13 crops (field) & No (TL) & Image-level & N/A & PlantDoc & N/A \\
+Nazki \textit{et al.} (2020)~\cite{nazki2020argan} & AR-GAN (ARL translation) & Tomato (2,789 imgs) & No (TL) & No & No & In-domain & No \\
+Abbas \textit{et al.} (2021)~\cite{abbas2021cgan} & C-GAN + DenseNet121 & Tomato (PlantVillage) & No (TL) & No & No & PV only & No \\
+Zhao \textit{et al.} (2022)~\cite{zhao2022doublegan} & DoubleGAN (WGAN+SRGAN) & PlantVillage leaves & No (TL) & No & No & PV only & No \\
+Cap \textit{et al.} (2022)~\cite{cap2022leafgan} & LeafGAN (attention I2I) & Cucumber (field) & No (TL) & Field split & No & Field test & No \\
+Ahmad \textit{et al.} (2023)~\cite{ahmad2023generalization} & Cross-domain CNN study & PV $\leftrightarrow$ PlantDoc & No (TL) & No & N/A & PlantDoc & N/A \\
+Muhammad \textit{et al.} (2023)~\cite{muhammad2023diffusion} & RePaint Diffusion vs. GAN & Tomato/Grape (PV) & No (pretr.) & No & No & PV only & No \\
+Egusquiza \textit{et al.} (2025)~\cite{egusquiza2025diffusion} & Regression-cond. Diffusion & Graded leaf severity & No (pretr.) & No & No & Field/lab & No \\
+\textbf{AgroSynth Gen (Ours)} & \textbf{StyleGAN2-ADA + $C_{\text{aux}}$ + Filter} & \textbf{Tomato (PV $\to$ PD)} & \textbf{Yes} & \textbf{Yes (UF+pHash)} & \textbf{Yes (0.0\%)} & \textbf{PlantDoc (458 gr)} & \textbf{Yes} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+% ============================================================================
+\section{Proposed Approach and Methods}
+% ============================================================================
+
+Fig.~\ref{fig:arch} presents the four-stage architecture of \textbf{AgroSynth Gen}, enforcing a strict firewall between the 500-image real training set $\mathcal{D}_{\text{train}}$, the 240-image validation set $\mathcal{D}_{\text{val}}$ (used solely for checkpoint selection and threshold calibration), and the held-out internal ($\mathcal{D}_{\text{test}}^{\text{PV}}$) and external ($\mathcal{D}_{\text{ext}}^{\text{PD}}$, $\mathcal{D}_{\text{test}}^{\text{PD}}$) test sets accessed exactly once at Stage~4.
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.98\textwidth]{fig1_architecture.png}
+\caption{End-to-end architecture and leak-free evaluation protocol of \textbf{AgroSynth Gen}. Stage~1 constructs leaf-grouped splits with zero cross-split leakage. Stage~2 trains a conditional StyleGAN2-ADA generator from scratch (\textbf{Model~A} baseline vs.\ \textbf{Model~B} guided by frozen \texttt{AuxResNet18}). Stage~3 applies $\mathcal{D}_{\text{val}}$-calibrated three-gate filtering (\textbf{Component~C}). Stage~4 evaluates downstream utility with an architecturally distinct \texttt{EvalDenseNet121} at a fixed 1,600-step budget across 3 seeds without classical augmentation in GAN runs, reporting paired group-level bootstrap tests on $\mathcal{D}_{\text{test}}^{\text{PV}}$ and $\mathcal{D}_{\text{ext}}^{\text{PD}}$.}
+\label{fig:arch}
+\end{figure*}
+
+\subsection{Leak-Free Partitioning and Cross-Dataset Scrubbing}
+To prevent multi-view leakage in PlantVillage, we restrict the corpus to leaves tracked by the official \texttt{leaf-map.json} identifier (which also eliminates untracked singletons and pure-black background outliers). Equivalence groups are built via \emph{Union-Find} over identical \texttt{leaf-map.json} IDs, verified manual overrides, and intra-class 64-bit perceptual hash (\texttt{pHash}) Hamming distance $d\le 6$ (after deduplicating $d\le 4$ near-copies). Partitions ($\mathcal{D}_{\text{train}}$, $\mathcal{D}_{\text{val}}$, $\mathcal{D}_{\text{test}}^{\text{PV}}$) are assigned strictly at the group level, guaranteeing \textbf{zero} cross-split pairs at $d\le 6$; all 143 cross-split pairs in $d\in[7,10]$ were visually confirmed to be distinct physical leaves.
+
+For external PlantDoc evaluation, bounding boxes are extracted via aspect-bounded square cropping: coordinates are clamped to image borders, degenerate boxes ($\min(w,h)<32$~px or aspect ratio $>3.0$) are discarded, each box is expanded to a centered square (reflection-padded at image edges), and resized via Lanczos interpolation to $64\times 64$~px RGB. For \textit{healthy} leaves, single-label purity filtering retains only images containing no diseased boxes. Two contaminated or uncertain field files are excluded declaratively, and all PlantDoc images/crops within cross-dataset PlantVillage $\text{pHash } d\le 10$ are purged (0 cross-dataset leaks remaining). All boxes from the same field photo and intra-PlantDoc near-duplicates ($d\le 4$) share a common \texttt{group\_id}.
+
+\subsection{Baseline Conditional Generator (Model~A)}
+\textbf{Model~A} is a class-conditional StyleGAN2-ADA~\cite{karras2020ada} ($c_{\text{dim}}=5$, $64\times 64$ RGB) trained \textbf{100\% from scratch} on $\mathcal{D}_{\text{train}}$. A 2-layer conditional mapping network projects $(z, c)$ ($z\sim\mathcal{N}(0, I_{512})$, $c\in\{0,\dots,4\}$) into $\mathcal{W}$, modulating a compact synthesis backbone (\texttt{fmaps} $=0.5$, channel base $16{,}384$). The projection discriminator $D$ receives real and fake leaves through an ADA \texttt{bgc} pipeline (horizontal mirror enabled, target $r_t=0.6$, 100~kimg adaptation speed), optimized with non-saturating logistic loss $\mathcal{L}_{\text{adv}}$, lazy $R_1$ penalty ($\gamma=0.0256$), and path-length regularization ($\lambda_{\text{pl}}=2.0$). Snapshots of $G_{\text{ema}}$ are saved every 40~kimg over a 1,000~kimg budget, and the best checkpoint is chosen strictly by minimum validation KID~\cite{binkowski2018kid} on $\mathcal{D}_{\text{val}}$.
+
+\subsection{Frozen Auxiliary Classifier Guidance (Model~B)}
+To sharpen class fidelity without the discriminator instability of AC-GAN~\cite{odena2017acgan}, \textbf{Model~B} introduces an independent auxiliary classifier $C_{\text{aux}}$ (\texttt{Aux\-ResNet18}): a ResNet-18~\cite{he2016resnet} adapted to $64\times 64$ via a $3\times 3$ stride-1 stem (removing initial downsampling/max-pooling to preserve tiny necrotic spots), trained from scratch solely on $\mathcal{D}_{\text{train}}$ with standard augmentations, selected on $\mathcal{D}_{\text{val}}$ (epoch~68, \texttt{val Macro-F1} $=0.9711$), and permanently \textbf{frozen}. At the exact same architecture, seed, and 1,000~kimg budget as Model~A, Model~B optimizes:
+\begin{equation}
+\begin{aligned}
+\mathcal{L}_G^{(B)} &= \mathcal{L}_{\text{adv}}(G, D) + \lambda_{\text{pl}}\mathcal{L}_{\text{pl}}(G) \\
+&\quad + \lambda_{\text{aux}}(k)\,\mathbb{E}_{z, c}\!\left[\mathrm{CE}\!\left(C_{\text{aux}}(G(z, c)),\, c\right)\right],
+\end{aligned}
+\label{eq:modelB}
+\end{equation}
+with linear warmup $\lambda_{\text{aux}}(k) = \lambda_{\max}\cdot\min(1,\, k/k_{\text{warm}})$, $k_{\text{warm}}=100$~kimg, and $\lambda_{\max}=0.1$.
+
+\subsection{Validation-Calibrated Three-Gate Filtering (Component~C)}
+Using the frozen $C_{\text{aux}}$ L2-normalized penultimate features $\phi(\cdot)$ and class probabilities $p(\cdot\,|\,\hat{x})$, \textbf{Component~C} accepts a candidate $\hat{x}=G_{\text{ema}}(z, c)$ into the class-$c$ synthetic pool $\mathcal{S}_{\text{acc}}^{(c)}$ if and only if it passes three gates:
+\begin{align}
+p(c \mid \hat{x}) &\ge \tau_{\text{conf}}, \label{eq:gate1}\\
+\min_{x_r \in \mathcal{D}_{\text{train}}^{(c)}} d_{\cos}\!\left(\phi(\hat{x}), \phi(x_r)\right) &\ge \tau_{\text{nn}}, \label{eq:gate2}\\
+\min_{x_s \in \mathcal{S}_{\text{acc}}^{(c)}} d_{\cos}\!\left(\phi(\hat{x}), \phi(x_s)\right) &\ge \tau_{\text{dup}}, \label{eq:gate3}
+\end{align}
+where $d_{\cos}(u, v)=1-u^\top v$. All three thresholds are calibrated automatically and \emph{exclusively on $\mathcal{D}_{\text{val}}$}: $\tau_{\text{conf}}=\min(0.90,\, q_{0.20}^{\text{val}})=0.9000$, $\tau_{\text{nn}}=q_{0.05}^{\text{val}\to\text{train}}=0.00296$, and $\tau_{\text{dup}}=q_{0.02}^{\text{val}\to\text{train}}=0.00217$.
+
+\subsection{Decoupled Downstream Evaluation and Paired Group Bootstrap}
+Downstream utility is measured using \texttt{Eval\-DenseNet121}---a $64\times 64$-adapted DenseNet-121~\cite{huang2017densenet} (strictly distinct architectural family from \texttt{Aux\-ResNet18}) trained \textbf{100\% from scratch}. Every condition runs for an \textbf{identical budget of 1,600 gradient steps} (batch size 32) across \textbf{3 seeds} (\texttt{[42, 123, 456]}), selecting the best checkpoint on $\mathcal{D}_{\text{val}}$ every 40 steps. Crucially, to isolate the pure generative augmentation effect against the classical-augmentation baseline (\texttt{real\_\-classic\_\-aug}), online classical augmentations are \textbf{explicitly disabled} in all eight synthetic conditions.
+
+In addition to marginal 95\% group-level bootstrap CIs, we compute \textbf{paired group-level bootstrap tests} ($B=2{,}000$ resamples, \texttt{seed=42}) for $\Delta\text{F1} = \frac{1}{3}\sum_{s\in\text{seeds}}\left(\text{F1}^{(s)}_{\text{cand}} - \text{F1}^{(s)}_{\text{base}}\right)$, resampling the exact same \texttt{group\_id} clusters for candidate and baseline on every draw to remove shared group variance and yield exact 95\% CIs and two-sided $p$-values.
+
+% ============================================================================
+\section{Experimentation}
+% ============================================================================
+
+\subsection{Dataset Details and Preprocessing}
+Table~\ref{tab:dataset} details the curated five-class splits. Out of 11,628 raw PlantVillage images across the five tomato classes, 6,656 lie in the tracked \texttt{leaf-map.json} subset; whole-group partitioning yields $\mathcal{D}_{\text{train}}$ (500 images, 100/class), $\mathcal{D}_{\text{val}}$ (240 images, 60 groups), and $\mathcal{D}_{\text{test}}^{\text{PV}}$ (772 images, 190 groups), all resized from $256\times 256$ to $64\times 64$ via Lanczos interpolation. The curated PlantDoc external benchmark $\mathcal{D}_{\text{ext}}^{\text{PD}}$ contains 1,861 cropped leaves across 468 unique field photos (458 groups), of which 110 crops (42 images) belong to the official PlantDoc TEST subset $\mathcal{D}_{\text{test}}^{\text{PD}}$.
+
+\begin{table}[!t]
+\centering
+\caption{Curated Five-Class Dataset Partitions ($64\times 64$ RGB)}
+\label{tab:dataset}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+\textbf{Class (ID)} & \textbf{Train Pool} & $\mathcal{D}_{\text{train}}$ & $\mathcal{D}_{\text{val}}$ & $\mathcal{D}_{\text{test}}^{\text{PV}}$ & $\mathcal{D}_{\text{ext}}^{\text{PD}}$ & $\mathcal{D}_{\text{test}}^{\text{PD}}$ \\
+ & (imgs / gr) & (imgs) & (imgs/gr) & (imgs/gr) & (crops / gr) & (imgs/crops) \\
+\midrule
+Healthy (0)       & 799 / 200  & 100 & 48 / 12 & 152 / 38 & 348 / 58  & 8 / 27 \\
+Early Blight (1)  & 799 / 200  & 100 & 48 / 12 & 152 / 38 & 199 / 82  & 9 / 18 \\
+Late Blight (2)   & 716 / 179  & 100 & 48 / 12 & 156 / 38 & 210 / 106 & 10 / 13 \\
+Septoria (3)      & 796 / 198  & 100 & 48 / 12 & 156 / 38 & 415 / 141 & 11 / 23 \\
+TYLCV (4)         & 2,534 / 628 & 100 & 48 / 12 & 156 / 38 & 689 / 71  & 4 / 29 \\
+\midrule
+\textbf{Total}    & \textbf{5,644 / 1,405} & \textbf{500} & \textbf{240 / 60} & \textbf{772 / 190} & \textbf{1,861 / 458} & \textbf{42 / 110} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Hardware, Software Environment, and Hyperparameters}
+All experiments ran locally on an AMD Ryzen~5 5500 CPU (6C/12T), 32~GB RAM, and a single NVIDIA GeForce RTX~3060 GPU (12~GB VRAM) using Python~3.11.9 and PyTorch~2.14.1 (CUDA~13.0, cuDNN~9.2.4). To guarantee homogeneous kernel behavior without silent hybrid fallbacks, both StyleGAN2-ADA runs executed in deterministic PyTorch FP16 reference mode ($\approx 85.2$~kimg/h, $\approx 6.0$~GB VRAM), taking 7.2~h (Model~A), 10.4~h (Model~B), 129~s (\texttt{Aux\-ResNet18}), and $\approx 27$~min per 3-seed \texttt{Eval\-DenseNet121} condition (4.5~h for all 10 conditions). Table~\ref{tab:hparams} summarizes all hyperparameters.
+
+\begin{table}[!t]
+\centering
+\caption{Hyperparameters Across All Pipeline Components}
+\label{tab:hparams}
+\scriptsize
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}l p{0.68\columnwidth}@{}}
+\toprule
+\textbf{Component} & \textbf{Configuration \& Hyperparameters} \\
+\midrule
+\textbf{StyleGAN2-ADA} & $64\times 64$ RGB, $c_{\text{dim}}=5$, \texttt{fmaps}=0.5, 2-layer mapping, FP16, batch 32, Adam (lr $=2.5\times 10^{-3}$), $R_1\ \gamma=0.0256$, $\lambda_{\text{pl}}=2.0$, ADA \texttt{bgc} ($r_t=0.6$, 100~kimg), mirror, seed 42, 1,000~kimg (snap 40~kimg). Model~B: $\lambda_{\text{aux}}=0.1$, warmup 100~kimg. \\
+\midrule
+\textbf{AuxResNet18} & $64\times 64$ stem ($3\times 3$, s=1), scratch on $\mathcal{D}_{\text{train}}$, AdamW (lr $=10^{-3}$, wd $10^{-4}$), classic aug., best epoch 68 (\texttt{val F1} $=0.9711$). Frozen. \\
+\midrule
+\textbf{Filter (Comp.~C)} & Calibrated on $\mathcal{D}_{\text{val}}$: $\tau_{\text{conf}}=0.9000$, $\tau_{\text{nn}}=0.00296$, $\tau_{\text{dup}}=0.00217$, truncation $\psi=1.0$, seed 42. \\
+\midrule
+\textbf{EvalDenseNet121} & $64\times 64$ stem ($3\times 3$, s=1), scratch, fixed 1,600 steps, batch 32, AdamW (lr $=10^{-3}$, wd $10^{-4}$), dropout 0.2, label smoothing 0.05, val every 40 steps, 3 seeds \texttt{[42, 123, 456]}. Classic aug.\ off in GAN runs. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Generative Quality and Anti-Memorization Audit}
+Fig.~\ref{fig:dynamics} shows smooth convergence over 1,000~kimg with ADA probability $p$ stabilizing at $0.25$--$0.31$ (far below the 0.85 saturation bound). Table~\ref{tab:gen_audit} confirms that at equal 1,000~kimg budget, \textbf{Model~B} (best at 840~kimg) reduces validation KID by \textbf{17.7\%} ($0.0319 \to 0.0263$) and FID~\cite{heusel2017fid} by \textbf{12.9\%} ($98.52 \to 85.82$), increases intra-class cosine diversity ($0.1302 \to 0.1401$), and reduces intra-synthetic clustering ($\cos<0.03$) from $29.8\%$ to $21.6\%$. Component~C further reduces intra-synthetic proximity to $21.6\%$ (A+C) and \textbf{18.4\%} (B+C). Crucially, \textbf{all four pools achieve 0.0\% perceptual near-duplicates ($\text{pHash}\le 6$) against $\mathcal{D}_{\text{train}}$} (min Hamming distance $=8$, min Inception cosine distance $0.0686$--$0.0731$). Visual samples and worst-case nearest-neighbor pairs are shown in Figs.~\ref{fig:visual} and~\ref{fig:antimem}.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.98\columnwidth]{fig2_training_dynamics.png}
+\caption{Training dynamics of conditional StyleGAN2-ADA from scratch over 1,000~kimg (Model~A vs.\ Model~B) evaluated every 40~kimg on $\mathcal{D}_{\text{val}}$: (a)~KID, (b)~FID, (c)~ADA probability $p$, and (d)~intra-class diversity vs.\ nearest-neighbor cosine distance to $\mathcal{D}_{\text{train}}$.}
+\label{fig:dynamics}
+\end{figure}
+
+\begin{table}[!t]
+\centering
+\caption{Generative Quality and Anti-Memorization Audit (500 Images, 100/Class)}
+\label{tab:gen_audit}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+\textbf{Variant} & \textbf{Best} & \textbf{val KID} & \textbf{val FID} & \textbf{pHash$\le$6} & \textbf{Intra-Cls} & \textbf{Syn Prox.} \\
+ & (kimg) & ($\downarrow$) & ($\downarrow$) & syn$\to$tr ($\downarrow$) & Div. ($\uparrow$) & $\cos{<}0.03$ ($\downarrow$) \\
+\midrule
+Model A     & 760 & 0.0319$\pm$0.0030 & 98.52 & \textbf{0.0\%} (8) & 0.1302 & 29.8\% \\
+Model A+C   & 760 & 0.0312$\pm$0.0031 & 97.15 & \textbf{0.0\%} (8) & 0.1367 & 21.6\% \\
+Model B     & 840 & \textbf{0.0263$\pm$0.0029} & \textbf{85.82} & \textbf{0.0\%} (8) & \textbf{0.1401} & 21.6\% \\
+Model B+C   & 840 & 0.0297$\pm$0.0044 & 88.33 & \textbf{0.0\%} (8) & 0.1354 & \textbf{18.4\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig3_visual_samples.png}
+\caption{Visual comparison across the five tomato leaf classes ($64\times 64$~px): real training leaves ($\mathcal{D}_{\text{train}}$) vs.\ synthetic samples from Model~A (760~kimg), Model~A+C, Model~B (840~kimg), and Model~B+C.}
+\label{fig:visual}
+\end{figure*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.95\columnwidth]{fig7_anti_memorization.png}
+\caption{Anti-memorization audit for \textbf{Model~B+C (840~kimg)}: for each class, the four synthetic images closest in Inception cosine space to $\mathcal{D}_{\text{train}}$ paired with their nearest real training leaf (0.0\% $\text{pHash}\le 6$ duplicates).}
+\label{fig:antimem}
+\end{figure}
+
+\subsection{Downstream Benchmark and Paired Group-Level Bootstrap Tests}
+Table~\ref{tab:benchmark} and Fig.~\ref{fig:benchmark} report the complete 10-condition downstream benchmark (30 runs total), while Table~\ref{tab:paired} reports \textbf{paired group-level bootstrap tests} ($B=2{,}000$) comparing key conditions against both \texttt{real\_\-only} and \texttt{real\_\-classic\_\-aug} on the exact same sampled \texttt{group\_id} clusters.
+
+\begin{table*}[!t]
+\centering
+\caption{Complete 10-Condition Downstream Benchmark (\texttt{EvalDenseNet121}, From Scratch, 1,600 Steps, 3 Seeds, Marginal Group-Level 95\% CIs)}
+\label{tab:benchmark}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}clccccc@{}}
+\toprule
+\textbf{\#} & \textbf{Condition} & $N_{\text{train}}$ & $\mathcal{D}_{\text{val}}$ \textbf{F1} & $\mathcal{D}_{\text{test}}^{\text{PV}}$ \textbf{F1} & $\mathcal{D}_{\text{ext}}^{\text{PD}}$ \textbf{F1} & $\mathcal{D}_{\text{test}}^{\text{PD}}$ \textbf{F1} \\
+ & & (real+syn) & (240 imgs) & (772 imgs / 190 gr) [95\% CI] & (1,861 crops / 458 gr) [95\% CI] & (110 crops / 42 imgs) [95\% CI] \\
+\midrule
+1 & \texttt{real\_only} (baseline)        & 500 (500+0)     & 0.9735$\pm$0.0052 & 0.9552$\pm$0.0115 [0.9361, 0.9717] & 0.2180$\pm$0.0091 [0.1824, 0.2528] & 0.2240$\pm$0.0215 [0.1103, 0.3247] \\
+2 & \texttt{real\_classic\_aug}           & 500 (500+0)     & \textbf{0.9806$\pm$0.0019} & 0.9605$\pm$0.0027 [0.9413, 0.9773] & 0.2182$\pm$0.0067 [0.1839, 0.2514] & 0.2213$\pm$0.0243 [0.1140, 0.3175] \\
+\midrule
+3 & \texttt{modelA\_r1} (1:1)             & 1,000 (500+500) & 0.9724$\pm$0.0038 & 0.9487$\pm$0.0150 [0.9270, 0.9678] & 0.2561$\pm$0.0195 [0.2214, 0.2884] & 0.2280$\pm$0.0228 [0.1192, 0.3238] \\
+4 & \texttt{modelA\_r2} (2:1)             & 1,500 (500+1k)  & 0.9631$\pm$0.0031 & 0.9462$\pm$0.0078 [0.9237, 0.9656] & 0.2340$\pm$0.0261 [0.2007, 0.2666] & 0.2292$\pm$0.0160 [0.1046, 0.3228] \\
+5 & \texttt{modelA\_plus\_C\_r1} (1:1)    & 1,000 (500+500) & 0.9698$\pm$0.0018 & 0.9538$\pm$0.0028 [0.9338, 0.9712] & \textbf{0.2636$\pm$0.0069} [0.2306, 0.2957] & 0.2715$\pm$0.0206 [0.1603, 0.3695] \\
+6 & \texttt{modelA\_plus\_C\_r2} (2:1)    & 1,500 (500+1k)  & 0.9671$\pm$0.0002 & 0.9544$\pm$0.0030 [0.9359, 0.9714] & 0.2510$\pm$0.0063 [0.2194, 0.2823] & 0.2266$\pm$0.0137 [0.1165, 0.3273] \\
+\midrule
+7 & \texttt{modelB\_r1} (1:1)             & 1,000 (500+500) & 0.9666$\pm$0.0033 & 0.9605$\pm$0.0037 [0.9428, 0.9756] & 0.2495$\pm$0.0164 [0.2155, 0.2817] & 0.2854$\pm$0.0200 [0.1703, 0.3928] \\
+8 & \texttt{modelB\_r2} (2:1)             & 1,500 (500+1k)  & 0.9750$\pm$0.0059 & 0.9578$\pm$0.0080 [0.9395, 0.9741] & 0.2407$\pm$0.0143 [0.2082, 0.2723] & 0.2588$\pm$0.0294 [0.1423, 0.3592] \\
+9 & \textbf{\texttt{modelB\_plus\_C\_r1} (1:1)} & 1,000 (500+500) & 0.9709$\pm$0.0001 & \textbf{0.9630$\pm$0.0069} [0.9465, 0.9778] & 0.2496$\pm$0.0088 [0.2174, 0.2810] & \textbf{0.2907$\pm$0.0103} [0.1729, 0.3977] \\
+10 & \texttt{modelB\_plus\_C\_r2} (2:1)   & 1,500 (500+1k)  & 0.9672$\pm$0.0131 & 0.9541$\pm$0.0041 [0.9331, 0.9718] & 0.2302$\pm$0.0088 [0.1995, 0.2601] & 0.2558$\pm$0.0235 [0.1378, 0.3595] \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{table*}[!t]
+\centering
+\caption{Paired Group-Level Bootstrap Tests ($B=2{,}000$ Resamples, $\Delta$ Macro-F1 in Percentage Points, 95\% Paired CI, Two-Sided $p$-Value)}
+\label{tab:paired}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccc@{}}
+\toprule
+\textbf{Paired Comparison} & $\Delta\mathcal{D}_{\text{test}}^{\text{PV}}$ [95\% CI] ($p$) & $\Delta\mathcal{D}_{\text{ext}}^{\text{PD}}$ [95\% CI] ($p$) & $\Delta\mathcal{D}_{\text{test}}^{\text{PD}}$ [95\% CI] ($p$) \\
+\midrule
+\texttt{real\_classic\_aug} vs.\ \texttt{real\_only} & $+0.53$ [$-0.67, +1.78$] ($0.401$) & $+0.01$ [$-2.41, +2.41$] ($0.997$) & $-0.26$ [$-4.93, +4.91$] ($0.919$) \\
+Model~A (1:1) vs.\ \texttt{real\_only}               & $-0.65$ [$-1.99, +0.59$] ($0.328$) & \textbf{$+3.81$ [$+2.05, +5.46$] ($<0.001$)} & $+0.40$ [$-4.19, +4.80$] ($0.822$) \\
+Model~A+C (1:1) vs.\ \texttt{real\_only}             & $-0.14$ [$-1.32, +1.01$] ($0.836$) & \textbf{$+4.56$ [$+1.90, +7.18$] ($0.002$)} & \textbf{$+4.76$ [$+0.77, +9.82$] ($0.010$)} \\
+Model~B (1:1) vs.\ \texttt{real\_only}               & $+0.52$ [$-0.60, +1.78$] ($0.372$) & \textbf{$+3.15$ [$+0.58, +5.62$] ($0.015$)} & \textbf{$+6.14$ [$+1.52, +11.38$] ($0.008$)} \\
+\textbf{Model~B+C (1:1)} vs.\ \texttt{real\_only}    & $+0.78$ [$-0.18, +1.85$] ($0.131$) & \textbf{$+3.16$ [$+0.68, +5.50$] ($0.013$)} & \textbf{$+6.67$ [$+1.50, +12.77$] ($0.004$)} \\
+\midrule
+Model~A (2:1) vs.\ \texttt{real\_classic\_aug}       & \textbf{$-1.43$ [$-2.98, -0.02$] ($0.048$)} & $+1.58$ [$-0.43, +3.47$] ($0.125$) & $+0.78$ [$-4.76, +5.58$] ($0.793$) \\
+Model~A+C (1:1) vs.\ \texttt{real\_classic\_aug}     & $-0.67$ [$-1.92, +0.59$] ($0.281$) & \textbf{$+4.55$ [$+1.81, +7.17$] ($<0.001$)} & $+5.02$ [$-0.23, +10.25$] ($0.061$) \\
+Model~B (1:1) vs.\ \texttt{real\_classic\_aug}       & $-0.01$ [$-1.24, +1.28$] ($0.972$) & \textbf{$+3.14$ [$+0.85, +5.43$] ($0.011$)} & \textbf{$+6.40$ [$+2.99, +10.30$] ($0.001$)} \\
+\textbf{Model~B+C (1:1)} vs.\ \texttt{real\_classic\_aug} & $+0.25$ [$-0.79, +1.33$] ($0.628$) & \textbf{$+3.15$ [$+0.96, +5.35$] ($0.002$)} & \textbf{$+6.93$ [$+1.93, +12.13$] ($0.005$)} \\
+\midrule
+\textbf{Targeted Paired Tests} & \textbf{Metric / Scope} & \textbf{$\Delta$ F1 [95\% Paired CI]} & \textbf{Two-Sided $p$} \\
+\midrule
+Model~A+C (1:1) vs.\ \texttt{real\_classic\_aug} & External \textit{TYLCV} F1 ($\mathcal{D}_{\text{ext}}^{\text{PD}}$) & \textbf{$+21.55$ [$+13.53, +29.45$]} & \textbf{$<0.001$} \\
+Model~B+C (1:1) vs.\ \texttt{real\_classic\_aug} & External \textit{TYLCV} F1 ($\mathcal{D}_{\text{ext}}^{\text{PD}}$) & \textbf{$+15.92$ [$+9.53, +22.12$]} & \textbf{$<0.001$} \\
+Model~B+C: Ratio 1:1 vs.\ 2:1 & External Macro-F1 ($\mathcal{D}_{\text{ext}}^{\text{PD}}$) & \textbf{$+1.95$ [$+0.83, +3.11$]} & \textbf{$0.001$} \\
+Model~A+C: Ratio 1:1 vs.\ 2:1 & External Macro-F1 ($\mathcal{D}_{\text{ext}}^{\text{PD}}$) & $+1.26$ [$-0.04, +2.46$] & $0.060$ \\
+\bottomrule
+\end{tabular}%
+}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.98\columnwidth]{fig4_downstream_benchmark.png}
+\caption{Macro-F1 across all 10 conditions on (a)~$\mathcal{D}_{\text{test}}^{\text{PV}}$, (b)~$\mathcal{D}_{\text{ext}}^{\text{PD}}$, and (c)~$\mathcal{D}_{\text{test}}^{\text{PD}}$. Dark error bars denote 3-seed std.; thin whiskers show marginal 95\% group-bootstrap CIs; dashed/dotted lines mark \texttt{real\_only} and \texttt{real\_classic\_aug}.}
+\label{fig:benchmark}
+\end{figure}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig5_per_class_f1.png}
+\caption{Per-class F1 heatmaps (3-seed mean) on (a)~internal PlantVillage Test and (b)~external PlantDoc field benchmark.}
+\label{fig:perclass}
+\end{figure*}
+
+\begin{figure*}[!t]
+\centering
+\includegraphics[width=0.92\textwidth]{fig6_confusion_matrices.png}
+\caption{Row-normalized confusion matrices (\%, 3-seed mean) on PlantVillage Test (top) and PlantDoc External (bottom).}
+\label{fig:cm}
+\end{figure*}
+
+% ============================================================================
+\section{Discussion}
+% ============================================================================
+
+\subsection{Internal Stability vs.\ Statistically Significant External Gains}
+Paired group-level testing (Table~\ref{tab:paired}) sharpens the empirical story considerably. Internally on studio PlantVillage ($\mathcal{D}_{\text{test}}^{\text{PV}}$), where accuracy already approaches 96\%, unguided \textbf{Model~A (2:1)} causes a \emph{statistically significant degradation} relative to \texttt{real\_\-classic\_\-aug} ($\Delta=-1.43$~pts, $p=0.048$), confirming that raw few-shot GAN samples introduce class-boundary noise. Both \textbf{Model~B} and \textbf{Component~C} suppress this failure: Component~C shrinks 3-seed variance by $>5\times$ on Model~A ($0.0150 \to 0.0028$), while combining both in \textbf{Model~B+C (1:1)} yields the highest overall internal score (0.9630; $\Delta=+0.78$~pts vs.\ \texttt{real\_\-only}, $p=0.131$, with \textit{late blight} gaining $+2.14$~pts, $p=0.052$, and \textit{EB}$\to$\textit{LB} confusion falling from 12\% to 7\% in Fig.~\ref{fig:cm}).
+
+The decisive payoff of generative augmentation emerges \textbf{under real-world field shift ($\mathcal{D}_{\text{ext}}^{\text{PD}}$ and $\mathcal{D}_{\text{test}}^{\text{PD}}$)}. Whereas classical augmentation delivers literally zero external gain ($\Delta=+0.01$~pts, $p=0.997$), every 1:1 generative variant achieves a \textbf{statistically significant paired gain} ($p\le 0.015$ vs.\ \texttt{real\_\-only} and $p\le 0.011$ vs.\ \texttt{real\_\-classic\_\-aug}): \textbf{Model~A+C (1:1)} gains $+4.55$~pts on full PlantDoc ($p<0.001$), while \textbf{Model~B+C (1:1)} gains $+3.15$~pts on full PlantDoc ($p=0.002$) and $+6.93$~pts on official PlantDoc TEST ($p=0.005$).
+
+\subsection{Why A+C Peaks on Full PlantDoc While B+C Wins Internally: Residual Auxiliary Coupling}
+Per-class diagnostics (Figs.~\ref{fig:perclass} and~\ref{fig:cm}) show that external gains are propelled by viral \textbf{TYLCV}, whose PlantDoc recall jumps from 25--26\% (real baselines) to 48\% under \textbf{Model~A+C (1:1)} ($\Delta=+21.55$~pts vs.\ classical augmentation, $p<0.001$) and 42\% under \textbf{Model~B+C (1:1)} ($\Delta=+15.92$~pts, $p<0.001$). Notably, although final evaluation is strictly decoupled through \texttt{Eval\-DenseNet121}, \textbf{Model~B+C} contains a \emph{mild partial coupling} inside the generation stage because Component~C reuses the same frozen \texttt{Aux\-ResNet18} that guided Model~B during training. This double alignment tightens adherence to PlantVillage class prototypes---maximizing internal PlantVillage accuracy (0.9630) and PlantDoc TEST (0.2907)---whereas \textbf{Model~A+C} retains slightly broader off-manifold texture variability prior to filtering, explaining its edge on full PlantDoc (0.2636 vs.\ 0.2496).
+
+\subsection{Studio-to-Field Collapse on Healthy Leaves and Ratio 1:1 vs.\ 2:1}
+Fig.~\ref{fig:cm} pinpoints why absolute external Macro-F1 ceilings near 0.26--0.29 despite strong \textit{TYLCV} transfer: \textbf{80--90\% of field \textit{healthy} leaves are misclassified as \textit{septoria} or \textit{early blight}} (\textit{healthy} F1 $=0.03$--$0.07$, recall 2--3\%). Consistent with PlantVillage background bias findings~\cite{noyan2022bias,ahmad2023generalization}, cluttered soil, shadows, and adjacent leaves inside PlantDoc crops are mistaken for fungal spots by any classifier trained solely on uniform studio backgrounds; in-domain synthesis alone cannot fabricate natural outdoor backgrounds.
+
+Across all four generative variants, scaling from 1:1 to 2:1 degrades external Macro-F1 by $-1.59$~pts on average (statistically significant on Model~B+C: $\Delta=+1.95$~pts for 1:1 over 2:1, $p=0.001$). At a fixed 1,600-step budget, a 2:1 ratio devotes two-thirds of gradient updates to synthetic samples extrapolated from 100 real leaves/class, diluting real-data signal and amplifying residual GAN artifacts.
+
+\subsection{Limitations and Reproducibility}
+Three limitations remain: (i)~internal PlantVillage gains over \texttt{real\_\-classic\_\-aug} are modest ($+0.25$~pts, $p=0.628$), meaning the 10.4~h generative cost is primarily justified by cross-domain robustness rather than in-domain studio gains; (ii)~the $64\times 64$ resolution constrains fine lesion detail (e.g., \textit{septoria} pycnidia); and (iii)~restricting PlantVillage to tracked leaves (\texttt{leaf-map.json}, 51.1\% of raw \textit{TYLCV}) and cleaning contaminated PlantDoc files leaves only 4 \textit{TYLCV} images (29 crops) in official PlantDoc TEST, making the 458-group external set the more reliable field estimate. To ensure full reproducibility, all code, SHA-256-verified split manifests, evaluation summaries, and stripped $G_{\text{ema}}$ generator weights are publicly available at \url{https://github.com/BoringCookiie/AgroSynth_Gen_v2}.
+
+% ============================================================================
+\section{Conclusion and Future Work}
+% ============================================================================
+
+We introduced \textbf{AgroSynth Gen}, a leak-free, 100\% from-scratch conditional StyleGAN2-ADA augmentation and evaluation framework for few-shot tomato leaf disease classification (500 real leaves). Frozen auxiliary class-consistency guidance (\textbf{Model~B}) cuts validation KID by 17.7\% and FID by 12.9\% with 0.0\% training-set memorization ($\text{pHash}\le 6$). Paired group-level bootstrap testing ($B=2{,}000$) confirms that while classical augmentation fails under field shift ($p=0.997$), 1:1 filtered synthetic pipelines achieve statistically significant external gains on PlantDoc: $+4.55$~pts ($p<0.001$) for \textbf{Model~A+C (1:1)} and $+3.15$~pts on full PlantDoc ($p=0.002$) / $+6.93$~pts on official PlantDoc TEST ($p=0.005$) alongside top internal Macro-F1 (0.9630) for \textbf{Model~B+C (1:1)}, while significantly outperforming 2:1 ($p=0.001$). Future work will test combining filtered 1:1 synthetic pools with online classical augmentation on \texttt{Eval\-DenseNet121}, foreground leaf segmentation with randomized natural-background compositing to resolve the field \textit{healthy} collapse, higher-resolution synthesis ($128\times 128$/$256\times 256$), and from-scratch diffusion baselines under the same leak-free protocol.
+
+\begin{thebibliography}{22}
+
+\bibitem{hughes2015plantvillage}
+D.~P. Hughes and M.~Salath{\'e}, ``An open access repository of images on plant health to enable the development of mobile disease diagnostics,'' \emph{arXiv preprint arXiv:1511.08060}, 2015.
+
+\bibitem{mohanty2016plantvillage}
+S.~P. Mohanty, D.~P. Hughes, and M.~Salath{\'e}, ``Using deep learning for image-based plant disease detection,'' \emph{Frontiers in Plant Science}, vol.~7, art.~1419, 2016, doi: 10.3389/fpls.2016.01419.
+
+\bibitem{singh2020plantdoc}
+D.~Singh, N.~Jain, P.~Jain, P.~Kayal, S.~Kumawat, and N.~Batra, ``{PlantDoc}: A dataset for visual plant disease detection,'' in \emph{Proc. 7th ACM IKDD CoDS and 25th COMAD}, 2020, pp.~249--253, doi: 10.1145/3371158.3371196.
+
+\bibitem{noyan2022bias}
+M.~A. Noyan, ``Uncovering bias in the {PlantVillage} dataset,'' \emph{arXiv preprint arXiv:2206.04374}, 2022.
+
+\bibitem{ahmad2023generalization}
+A.~Ahmad, A.~El~Gamal, and D.~Saraswat, ``Toward generalization of deep learning-based plant disease identification under controlled and field conditions,'' \emph{IEEE Access}, vol.~11, pp.~9042--9057, 2023, doi: 10.1109/ACCESS.2023.3240100.
+
+\bibitem{nazki2020argan}
+H.~Nazki, S.~Yoon, A.~Fuentes, and D.-S. Park, ``Unsupervised image translation using adversarial networks for improved plant disease recognition,'' \emph{Computers and Electronics in Agriculture}, vol.~168, art.~105117, 2020, doi: 10.1016/j.compag.2019.105117.
+
+\bibitem{abbas2021cgan}
+A.~Abbas, S.~Jain, M.~Gour, and S.~Vankudothu, ``Tomato plant disease detection using transfer learning with {C-GAN} synthetic images,'' \emph{Computers and Electronics in Agriculture}, vol.~187, art.~106279, 2021, doi: 10.1016/j.compag.2021.106279.
+
+\bibitem{cap2022leafgan}
+Q.~H. Cap, H.~Uga, S.~Kagiwada, and H.~Iyatomi, ``{LeafGAN}: An effective data augmentation method for practical plant disease diagnosis,'' \emph{IEEE Trans. Autom. Sci. Eng.}, vol.~19, no.~2, pp.~1258--1267, Apr. 2022, doi: 10.1109/TASE.2020.3041499.
+
+\bibitem{zhao2022doublegan}
+Y.~Zhao, Z.~Chen, X.~Gao, W.~Song, Q.~Xiong, J.~Hu, and Z.~Zhang, ``Plant disease detection using generated leaves based on {DoubleGAN},'' \emph{IEEE/ACM Trans. Comput. Biol. Bioinform.}, vol.~19, no.~3, pp.~1817--1826, 2022, doi: 10.1109/TCBB.2021.3056683.
+
+\bibitem{muhammad2023diffusion}
+A.~Muhammad, S.~Zafar, K.~Lee, and D.~Han, ``Harnessing the power of diffusion models for plant disease image augmentation,'' \emph{Frontiers in Plant Science}, vol.~14, art.~1280496, 2023, doi: 10.3389/fpls.2023.1280496.
+
+\bibitem{trabucco2024dafusion}
+B.~Trabucco, K.~Doherty, M.~A. Gurinas, and R.~Salakhutdinov, ``Effective data augmentation with diffusion models,'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2024.
+
+\bibitem{egusquiza2025diffusion}
+I.~Egusquiza, L.~Benito-Del-Valle, A.~Pic{\'o}n, A.~Bereciartua-P{\'e}rez \emph{et al.}, ``When synthetic plants get sick: Disease graded image datasets by novel regression-conditional diffusion models,'' \emph{Computers and Electronics in Agriculture}, vol.~229, art.~109690, Feb. 2025.
+
+\bibitem{he2023synthetic}
+R.~He, S.~Sun, X.~Yu, C.~Xue, W.~Zhang, P.~Torr, S.~Bai, and X.~Qi, ``Is synthetic data from generative models ready for image recognition?'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2023.
+
+\bibitem{carlini2023extracting}
+N.~Carlini, J.~Hayes, M.~Nasr, M.~Jagielski, V.~Sehwag, F.~Tram{\`e}r, B.~Balle, D.~Ippolito, and E.~Wallace, ``Extracting training data from diffusion models,'' in \emph{Proc. 32nd USENIX Security Symp.}, 2023, pp.~5253--5270.
+
+\bibitem{karras2020ada}
+T.~Karras, M.~Aittala, J.~Hellsten, S.~Laine, J.~Lehtinen, and T.~Aila, ``Training generative adversarial networks with limited data,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~33, 2020, pp.~12104--12114.
+
+\bibitem{odena2017acgan}
+A.~Odena, C.~Olah, and J.~Shlens, ``Conditional image synthesis with auxiliary classifier {GAN}s,'' in \emph{Proc. 34th Int. Conf. Machine Learning (ICML)}, PMLR, vol.~70, 2017, pp.~2642--2651.
+
+\bibitem{rombach2022ldm}
+R.~Rombach, A.~Blattmann, D.~Lorenz, P.~Esser, and B.~Ommer, ``High-resolution image synthesis with latent diffusion models,'' in \emph{Proc. IEEE/CVF Conf. Computer Vision and Pattern Recognition (CVPR)}, 2022, pp.~10674--10685.
+
+\bibitem{azizi2023synthetic}
+S.~Azizi, S.~Kornblith, C.~Saharia, M.~Norouzi, and D.~J. Fleet, ``Synthetic data from diffusion models improves {ImageNet} classification,'' \emph{Trans. Machine Learning Research (TMLR)}, 2023.
+
+\bibitem{binkowski2018kid}
+M.~Bi{\'n}kowski, D.~J. Sutherland, M.~Arbel, and A.~Gretton, ``Demystifying {MMD} {GAN}s,'' in \emph{Proc. Int. Conf. Learning Representations (ICLR)}, 2018.
+
+\bibitem{he2016resnet}
+K.~He, X.~Zhang, S.~Ren, and J.~Sun, ``Deep residual learning for image recognition,'' in \emph{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, 2016, pp.~770--778.
+
+\bibitem{huang2017densenet}
+G.~Huang, Z.~Liu, L.~van~der~Maaten, and K.~Q. Weinberger, ``Densely connected convolutional networks,'' in \emph{Proc. IEEE Conf. Computer Vision and Pattern Recognition (CVPR)}, 2017, pp.~4700--4708.
+
+\bibitem{heusel2017fid}
+M.~Heusel, H.~Ramsauer, T.~Unterthiner, B.~Nessler, and S.~Hochreiter, ``{GAN}s trained by a two time-scale update rule converge to a local {Nash} equilibrium,'' in \emph{Advances in Neural Information Processing Systems (NeurIPS)}, vol.~30, 2017, pp.~6626--6637.
+
+\end{thebibliography}
+
+\end{document}

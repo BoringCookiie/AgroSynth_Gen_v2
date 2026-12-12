@@ -2,7 +2,14 @@
 
 Projet de recherche et d'ingénierie en IA générative visuelle visant à évaluer rigoureusement l'**utilité applicative** d'images synthétiques générées par **StyleGAN2-ADA** (entraîné **depuis zéro**, sans poids préentraînés, en régime *few-shot*) pour la classification de maladies foliaires de la tomate.
 
-> **État d'avancement** : **Phase 1 (environnement & socle CUDA)** et **Phase 2 v2 (données, 5 classes, splits figés & contrôles anti-fuite)** sont **closes**. Le dépôt est prêt pour la **Phase 3 (entraînement du générateur StyleGAN2-ADA et du classifieur d'évaluation)** sur tout poste local équipé d'un GPU NVIDIA.
+> **État d'avancement** : **Phases 1 (socle CUDA), 2 v2 (données, 5 classes, splits figés) et 3 (entraînement StyleGAN2-ADA *from scratch*, ablations A/B/C, évaluation applicative sur 10 conditions × 3 graines et bootstrap apparié)** sont **closes**.
+>
+> ### Accès rapide (livrables soutenance)
+> - **Notebook exécuté complet (toutes sorties, tableaux, graphiques & vérifications visibles)** : [`notebooks/AgroSynth_Gen_Complete_Pipeline.ipynb`](notebooks/AgroSynth_Gen_Complete_Pipeline.ipynb)
+> - **Article IEEE (anglais, LaTeX + 7 figures 300 DPI + archive Overleaf)** : [`paper/main.tex`](paper/main.tex) | [`paper/AgroSynth_Gen_Overleaf.zip`](paper/AgroSynth_Gen_Overleaf.zip)
+> - **Datasets réels curatés (`64 × 64`, avant/après nettoyage)** : [`deliverables/datasets_real/`](deliverables/datasets_real/README.md) (`train_reduced`, `val`, `test`, `plantdoc_external`)
+> - **Données générées & générateurs (`G_ema`)** : [`deliverables/modelA/`](deliverables/modelA/README.md) | [`deliverables/modelA_plus_C/`](deliverables/modelA_plus_C/README.md) | [`deliverables/modelB/`](deliverables/modelB/README.md)
+> - **Rapport détaillé Phase 3 & tests bootstrap appariés** : [`reports/phase3_results_and_ablation.md`](reports/phase3_results_and_ablation.md) | [`reports/paired_bootstrap_results.json`](reports/paired_bootstrap_results.json)
 
 ---
 
@@ -12,8 +19,8 @@ Les données brutes (`data/raw/`) et les recadrages (`data/processed/`) sont exc
 
 ### Étape 1 — Cloner le dépôt avec le sous-module StyleGAN2-ADA
 ```bash
-git clone --recurse-submodules https://github.com/BoringCookiie/AgroSynth_Gen.git
-cd AgroSynth_Gen
+git clone --recurse-submodules https://github.com/BoringCookiie/AgroSynth_Gen_v2.git
+cd AgroSynth_Gen_v2
 ```
 *(Si vous avez déjà cloné sans `--recurse-submodules`, exécutez `git submodule update --init --recursive`.)*
 
@@ -168,8 +175,23 @@ Le projet intègre un garde-fou (`src/utils/native_ops.py` + `configs/native_ops
 ├── tests/
 │   ├── test_native_ops.py          # 10 tests garde-fou CUDA
 │   └── test_splits.py              # 12 tests anti-fuite et intégrité des partitions v2 + archive v1
+├── notebooks/
+│   └── AgroSynth_Gen_Complete_Pipeline.ipynb  # Notebook exécuté complet (sorties & figures intégrées)
+├── paper/
+│   ├── main.tex                    # Article IEEE en anglais (22 références, bootstrap apparié)
+│   ├── references.bib              # Bibliographie BibTeX vérifiée
+│   ├── figures/                    # 7 figures IEEE 300 DPI (architecture, courbes, matrices, audits)
+│   └── AgroSynth_Gen_Overleaf.zip  # Archive clé en main pour import Overleaf
+├── deliverables/
+│   ├── datasets_real/              # Datasets réels curatés 64x64 (PV train/val/test + PlantDoc C1)
+│   ├── modelA/                     # Livrables Modèle A (G_ema 760 kimg, lots ZIP 1:1 & 2:1, audit)
+│   ├── modelA_plus_C/              # Lots filtrés Modèle A+C (1:1 & 2:1, audit — record PlantDoc complet)
+│   └── modelB/                     # Livrables Modèle B & B+C (G_ema 840 kimg, lots ZIP 1:1 & 2:1, audits)
 ├── reports/
-│   ├── decisions.md                # Journal complet des décisions D01 → D09
+│   ├── phase3_results_and_ablation.md  # Rapport final Phase 3 (10 conditions, ablation A/B/C, limites)
+│   ├── phase3_summary.json         # Synthèse numérique JSON des 10 conditions
+│   ├── phase3_figures/             # Courbes, comparaisons, matrices de confusion, planches visuelles
+│   ├── decisions.md                # Journal complet des décisions D01 → D11
 │   ├── data_card_v2.md             # Data Card ACTIVE (5 classes, limites, SHA-256)
 │   ├── data_card_v1.md             # Archive Data Card v1 (4 classes, remplacée par v2)
 │   ├── data_inventory.md           # Inventaire brut PlantVillage + PlantDoc (v1 + section v2 TYLCV)
@@ -181,3 +203,17 @@ Le projet intègre un garde-fou (`src/utils/native_ops.py` + `configs/native_ops
 ├── environment.yml                 # Dépendances Python épinglées
 └── README.md
 ```
+
+---
+
+## 6. Résultats clés Phase 3 (synthèse)
+
+Rapport détaillé et figures dans [`reports/phase3_results_and_ablation.md`](reports/phase3_results_and_ablation.md).
+
+| Condition (`EvalDenseNet121`, 3 graines) | `PlantVillage Test` F1 | `PlantDoc Externe` F1 (`458` gr) | `PlantDoc TEST` F1 (`42` img) |
+| :--- | :---: | :---: | :---: |
+| `real_only` *(baseline)* | `0,9552 ± 0,0115` | `0,2180 ± 0,0091` | `0,2240 ± 0,0215` |
+| `real_classic_aug` *(baseline aug.)* | `0,9605 ± 0,0027` | `0,2182 ± 0,0067` | `0,2213 ± 0,0243` |
+| `modelA_plus_C_r1` *(1:1 filtré)* | `0,9538 ± 0,0028` | **`0,2636 ± 0,0069`** | `0,2715 ± 0,0206` |
+| `modelB_r1` *(1:1 guidé `AuxResNet18`)* | `0,9605 ± 0,0037` | `0,2495 ± 0,0164` | `0,2854 ± 0,0200` |
+| **`modelB_plus_C_r1`** *(1:1 guidé + filtré)* | **`0,9630 ± 0,0069`** | `0,2496 ± 0,0088` | **`0,2907 ± 0,0103`** |

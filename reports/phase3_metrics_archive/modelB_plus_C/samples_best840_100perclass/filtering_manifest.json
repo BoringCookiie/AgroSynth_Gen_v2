@@ -1,0 +1,70 @@
+{
+  "snapshot_pkl": "experiments\\modelB_aux_cls\\checkpoints\\best-snapshot.pkl",
+  "aux_ckpt_path": "experiments\\aux_resnet18_v2\\best_aux_classifier.pt",
+  "out_dir": "experiments\\modelB_plus_C\\samples_best840_100perclass",
+  "per_class": 100,
+  "total_accepted": 500,
+  "tau_conf": 0.9,
+  "tau_nn": 0.002961957361549139,
+  "tau_dup": 0.0021657466888427737,
+  "truncation_psi": 1.0,
+  "seed": 42,
+  "ops_mode": "ref",
+  "per_class_stats": {
+    "healthy": {
+      "requested": 100,
+      "accepted": 100,
+      "tried": 1363,
+      "acceptance_rate": 0.0734,
+      "rejected_conf": 0,
+      "rejected_nn_train": 107,
+      "rejected_dup_syn": 1156,
+      "mean_conf_accepted": 0.9779,
+      "mean_nn_dist_accepted": 0.0054
+    },
+    "early_blight": {
+      "requested": 100,
+      "accepted": 100,
+      "tried": 114,
+      "acceptance_rate": 0.8772,
+      "rejected_conf": 12,
+      "rejected_nn_train": 0,
+      "rejected_dup_syn": 2,
+      "mean_conf_accepted": 0.9785,
+      "mean_nn_dist_accepted": 0.0206
+    },
+    "late_blight": {
+      "requested": 100,
+      "accepted": 100,
+      "tried": 164,
+      "acceptance_rate": 0.6098,
+      "rejected_conf": 58,
+      "rejected_nn_train": 0,
+      "rejected_dup_syn": 6,
+      "mean_conf_accepted": 0.9743,
+      "mean_nn_dist_accepted": 0.0156
+    },
+    "septoria_leaf_spot": {
+      "requested": 100,
+      "accepted": 100,
+      "tried": 304,
+      "acceptance_rate": 0.3289,
+      "rejected_conf": 2,
+      "rejected_nn_train": 56,
+      "rejected_dup_syn": 146,
+      "mean_conf_accepted": 0.9754,
+      "mean_nn_dist_accepted": 0.008
+    },
+    "tylcv": {
+      "requested": 100,
+      "accepted": 100,
+      "tried": 205,
+      "acceptance_rate": 0.4878,
+      "rejected_conf": 0,
+      "rejected_nn_train": 30,
+      "rejected_dup_syn": 75,
+      "mean_conf_accepted": 0.9852,
+      "mean_nn_dist_accepted": 0.0073
+    }
+  }
+}

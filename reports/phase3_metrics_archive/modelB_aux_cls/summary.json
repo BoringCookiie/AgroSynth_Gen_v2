@@ -1,0 +1,9 @@
+{
+  "run_dir": "C:\\Users\\aicha\\Documents\\01_Studies\\projects\\agroSynth\\experiments\\modelB_aux_cls",
+  "stop_reason": "completed",
+  "final_kimg": 1000.0,
+  "best_kimg": 840,
+  "best_val_kid": 0.026152801722148816,
+  "elapsed_sec": 37461.17,
+  "ops_mode": "ref"
+}

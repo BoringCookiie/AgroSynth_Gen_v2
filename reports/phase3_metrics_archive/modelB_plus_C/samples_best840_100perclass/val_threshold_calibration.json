@@ -1,0 +1,22 @@
+{
+  "aux_ckpt_path": "experiments\\aux_resnet18_v2\\best_aux_classifier.pt",
+  "val_accuracy": 0.9708333333333333,
+  "conf_quantile": 0.2,
+  "nn_quantile": 0.05,
+  "dup_quantile": 0.02,
+  "raw_tau_conf": 0.9088937044143677,
+  "tau_conf": 0.9,
+  "tau_nn": 0.002961957361549139,
+  "tau_dup": 0.0021657466888427737,
+  "val_target_conf_stats": {
+    "mean": 0.915307879447937,
+    "median": 0.9727140665054321,
+    "p20_correct": 0.9088937044143677
+  },
+  "val_to_train_nn_dist_stats": {
+    "mean": 0.017365390434861183,
+    "median": 0.011530011892318726,
+    "p05": 0.002961957361549139,
+    "min": 0.0005382299423217773
+  }
+}

@@ -26,6 +26,7 @@ wandb/
 *.pth
 *.pkl
 !deliverables/modelA/*.pkl
+!deliverables/modelB/*.pkl
 *.ckpt
 *.bin
 *.safetensors

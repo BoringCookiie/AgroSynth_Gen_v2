@@ -1,0 +1,15 @@
+{
+  "arch": "aux_resnet18_64",
+  "best_epoch": 68,
+  "best_val_f1_macro": 0.9711271722137887,
+  "best_val_accuracy": 0.9708333333333333,
+  "val_per_class_f1": {
+    "healthy": 1.0,
+    "early_blight": 0.9306930693069307,
+    "late_blight": 0.9565217391304348,
+    "septoria_leaf_spot": 0.968421052631579,
+    "tylcv": 1.0
+  },
+  "elapsed_sec": 128.84,
+  "checkpoint_path": "experiments\\aux_resnet18_v2\\best_aux_classifier.pt"
+}
